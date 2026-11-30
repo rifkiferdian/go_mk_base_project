@@ -7,6 +7,7 @@ import (
 	"mksiaga/internal/view"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -29,10 +30,36 @@ func TestHRDTemplates(t *testing.T) {
 	}
 	a := Assessment{ID: 1, EmployeeID: 1, Name: "Contoh", Period: "2026-11", Status: "draft", Details: []Detail{{Category: "Terlambat", Condition: "1x", Percentage: sql.NullFloat64{Float64: 25, Valid: true}}, {Category: "HP", Sanction: true}}}
 	data := gin.H{"Assessment": a, "Assessments": []Assessment{a}, "Categories": []Category{{ID: 1, Name: "Contoh", Selected: "1", Rules: []Rule{{ID: 1, Condition: "1x", Percentage: sql.NullFloat64{Float64: 25, Valid: true}}, {ID: 2, Condition: "SANKSI", Sanction: true}}}}, "Employees": []Employee{{ID: 1, Name: "Contoh"}}, "CSRFToken": "test"}
-	for _, page := range []string{"index", "form", "detail"} {
+	data["Staff"] = []Assessment{a, {EmployeeID: 2, Name: "Belum diperiksa", Status: "unreviewed"}, {ID: 3, EmployeeID: 3, Name: "Tanpa pelanggaran", Status: "final"}}
+	data["Period"] = "2026-11"
+	data["ReportRows"] = []ReportRow{{Assessment: a}, {Assessment: Assessment{EmployeeID: 2, Name: "Belum diperiksa", Status: "unreviewed"}}, {Assessment: Assessment{ID: 3, Name: "Tanpa pelanggaran", Status: "final"}}}
+	for _, page := range []string{"index", "form", "detail", "monthly", "report"} {
 		w := httptest.NewRecorder()
 		if e = renderer.Instance("hrdassessment/"+page+".html", data).Render(w); e != nil {
 			t.Fatal(e)
+		}
+		if page == "report" {
+			for _, expected := range []string{"25%", "Sanksi", "0%", "Belum diperiksa", "Tanpa pelanggaran", "Nilai awal"} {
+				if !strings.Contains(w.Body.String(), expected) {
+					t.Fatalf("report missing %q", expected)
+				}
+			}
+		}
+	}
+	for _, status := range []string{"draft", "final"} {
+		a.Status = status
+		a.Details = nil
+		data["Assessment"] = a
+		w := httptest.NewRecorder()
+		if e = renderer.Instance("hrdassessment/detail.html", data).Render(w); e != nil {
+			t.Fatal(e)
+		}
+		expected := "Pemeriksaan masih draft"
+		if status == "final" {
+			expected = "tidak ada pelanggaran, potongan 0%"
+		}
+		if !strings.Contains(w.Body.String(), expected) {
+			t.Fatalf("missing review status %s", status)
 		}
 	}
 }

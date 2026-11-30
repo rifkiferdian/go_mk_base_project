@@ -20,29 +20,56 @@ document.querySelectorAll("[data-question-group-filter]").forEach((filter) => {
   apply();
 });
 
+document.querySelectorAll("[data-hrd-bulk]").forEach(form => {
+  const boxes = [...form.querySelectorAll('[name="employee_ids"]')];
+  const update = () => {
+    form.querySelector("[data-hrd-selected]").textContent = boxes.filter(box => box.checked).length + " karyawan dipilih";
+  };
+  form.querySelector("[data-hrd-select-visible]").addEventListener("click", () => {
+    boxes.filter(box => box.getClientRects().length > 0).forEach(box => box.checked = true);
+    update();
+  });
+  form.querySelector("[data-hrd-deselect]").addEventListener("click", () => {
+    boxes.forEach(box => box.checked = false);
+    update();
+  });
+  boxes.forEach(box => box.addEventListener("change", update));
+  form.addEventListener("submit", event => {
+    if (!boxes.some(box => box.checked)) {
+      event.preventDefault();
+      form.querySelector("[data-hrd-selected]").textContent = "Pilih minimal satu karyawan.";
+    }
+  });
+});
+
 document.querySelectorAll("[data-hrd-input]").forEach(form => {
   const rows = [...form.querySelectorAll("[data-hrd-category]")];
   const update = () => {
-    const filled = rows.filter(row => row.querySelector('input[type="radio"]:checked')).length;
-    form.querySelector("[data-hrd-progress]").textContent = filled + " / " + rows.length + " diperiksa";
+    const violations = rows.filter(row => {
+      const selected = row.querySelector('input[type="radio"]:checked');
+      return selected && selected.value !== "0";
+    }).length;
+    form.querySelector("[data-hrd-progress]").textContent = violations + " kategori pelanggaran";
   };
   rows.forEach(row => {
     row.addEventListener("change", update);
     row.querySelector("[data-hrd-clear]").addEventListener("click", () => {
-      row.querySelectorAll('input[type="radio"]').forEach(input => input.checked = false);
+      row.querySelector('input[type="radio"][value="0"]').checked = true;
       update();
     });
   });
   form.addEventListener("submit", event => {
     if (event.submitter?.value !== "final") return;
-    const empty = rows.find(row => !row.querySelector('input[type="radio"]:checked'));
-    if (empty) {
+    const confirmation = form.querySelector('[name="review_confirmed"]');
+    if (!confirmation.checked) {
       event.preventDefault();
-      empty.scrollIntoView({ behavior: "smooth", block: "center" });
-      empty.querySelector('input[type="radio"]').focus({preventScroll:true});
-      form.querySelector("[data-hrd-progress]").textContent = "Lengkapi seluruh kategori sebelum final.";
+      confirmation.scrollIntoView({ behavior: "smooth", block: "center" });
+      confirmation.focus({preventScroll:true});
+      confirmation.setCustomValidity("Konfirmasi bahwa pemeriksaan bulan ini sudah selesai.");
+      confirmation.reportValidity();
     }
   });
+  form.querySelector('[name="review_confirmed"]').addEventListener("change", event => event.target.setCustomValidity(""));
   update();
 });
 

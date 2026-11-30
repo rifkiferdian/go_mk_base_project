@@ -186,6 +186,10 @@ func (h *Handler) Detail(c *gin.Context) {
 func (h *Handler) Form(c *gin.Context) {
 	var a Assessment
 	a.Period = time.Now().In(time.FixedZone("WIB", 25200)).Format("2006-01")
+	if validPeriod(c.Query("period")) {
+		a.Period = c.Query("period")
+	}
+	a.EmployeeID, _ = strconv.ParseUint(c.Query("employee_id"), 10, 64)
 	if c.Param("id") != "" {
 		id, e := strconv.ParseUint(c.Param("id"), 10, 64)
 		if e != nil {
@@ -206,6 +210,9 @@ func (h *Handler) Form(c *gin.Context) {
 	if e != nil {
 		h.fail(c, e)
 		return
+	}
+	for i := range cats {
+		cats[i].Selected = "0"
 	}
 	if a.ID > 0 {
 		rows, err := h.db.QueryContext(c, "SELECT category_id,COALESCE(rule_id,0),notes,deduction_percentage,is_sanction FROM hrd_monthly_assessment_details WHERE assessment_id=?", a.ID)
@@ -284,6 +291,10 @@ func (h *Handler) Save(c *gin.Context) {
 		h.message(c, "error", "Karyawan, bulan, status atau catatan tidak valid.")
 		return
 	}
+	if status == "final" && c.PostForm("review_confirmed") != "1" {
+		h.message(c, "error", "Konfirmasi bahwa pemeriksaan bulan ini sudah selesai sebelum menyimpan final.")
+		return
+	}
 	id := uint64(0)
 	if c.Param("id") != "" {
 		id, e = strconv.ParseUint(c.Param("id"), 10, 64)
@@ -314,10 +325,12 @@ func (h *Handler) Save(c *gin.Context) {
 			h.message(c, "error", "Catatan kategori maksimal 2000 karakter.")
 			return
 		}
-		if raw == "" {
-			if status == "final" {
-				h.message(c, "error", "Pilih hasil untuk seluruh kategori sebelum final.")
-				return
+		if raw == "" || raw == "0" {
+			if note != "" {
+				if notes != "" {
+					notes += "\n\n"
+				}
+				notes += cat.Name + " (tanpa pelanggaran): " + note
 			}
 			continue
 		}
@@ -336,6 +349,10 @@ func (h *Handler) Save(c *gin.Context) {
 			}
 		}
 		selectedRows = append(selectedRows, selected{cat, rule, note})
+	}
+	if utf8.RuneCountInString(notes) > 5000 {
+		h.message(c, "error", "Total catatan umum dan catatan tanpa pelanggaran maksimal 5000 karakter.")
+		return
 	}
 	tx, e := h.db.BeginTx(c, nil)
 	if e != nil {
@@ -416,7 +433,11 @@ func (h *Handler) message(c *gin.Context, key, msg string) {
 }
 func (h *Handler) render(c *gin.Context, page string, data gin.H) {
 	u, _ := auth.CurrentUser(c)
-	menus, e := h.nav.Menus(c, u, "hrd-assessments")
+	key := "hrd-assessments"
+	if v, ok := data["NavigationKey"].(string); ok {
+		key = v
+	}
+	menus, e := h.nav.Menus(c, u, key)
 	if e != nil {
 		h.fail(c, e)
 		return
@@ -429,6 +450,10 @@ func (h *Handler) render(c *gin.Context, page string, data gin.H) {
 	data["AppName"] = h.app
 	data["Title"] = "Penilaian Bulanan HRD"
 	data["Section"] = "Penilaian Umum"
+	if key == "hrd-reports" {
+		data["Title"] = "Laporan Bulanan HRD"
+		data["Section"] = "Laporan"
+	}
 	data["Authenticated"] = true
 	data["IsDashboard"] = true
 	data["UserName"] = u.Name

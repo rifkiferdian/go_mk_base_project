@@ -40,6 +40,7 @@ var definitions = []definition{
 	{group: "Kepegawaian", key: "my-team", label: "Tim Saya", url: "/my-team", permission: "team.view"},
 	{group: "Laporan", key: "trainee-assessment-reports", label: "Laporan Penilaian", url: "/reports/trainee-assessments", permission: "trainee_assessment_reports.view"},
 	{group: "Laporan", key: "employee-reports", label: "Laporan per Karyawan", url: "/reports/employees", permission: "employee_reports.view"},
+	{group: "Laporan", key: "hrd-reports", label: "Laporan Bulanan HRD", url: "/reports/hrd-assessments", permission: "hrd_assessments.view"},
 	{group: "Master Data", parent: "master", key: "stores", label: "Store", url: "/master/stores", permission: "stores.view"},
 	{group: "Master Data", parent: "master", key: "departments", label: "Bagian", url: "/master/departments", permission: "departments.view"},
 	{group: "Master Data", parent: "master", key: "positions", label: "Jabatan", url: "/master/positions", permission: "positions.view"},
