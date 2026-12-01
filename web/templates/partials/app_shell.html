@@ -4,7 +4,7 @@
   <div class="flex items-center justify-between px-2 pb-7"><a href="/" class="flex items-center gap-3"><span class="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-orange-400 to-orange-600 text-white shadow-lg shadow-orange-200"><i class="fa-solid fa-award size-6" aria-hidden="true"></i></span><span><strong class="block text-sm tracking-wide">Apresiasi Trainee</strong><small class="mt-0.5 block text-[11px] text-slate-400">Manna Kampus</small></span></a><button id="closeSidebar" type="button" class="grid size-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100 lg:hidden" aria-label="Tutup menu"><i class="fa-solid fa-xmark size-5" aria-hidden="true"></i></button></div>
   <nav class="app-sidebar-nav flex-1 overflow-y-auto" aria-label="Navigasi aplikasi">
     {{range .Menus}}
-    {{if eq .Label "Pengelolaan"}}
+    {{if or (eq .Label "Penilaian") (eq .Label "Laporan") (eq .Label "Kepegawaian") (eq .Label "Pengelolaan")}}
     <p class="mb-2 mt-6 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 first:mt-0">{{.Label}}</p>
     {{end}}
     {{range .Items}}
@@ -47,6 +47,7 @@
     <a href="{{.URL}}" {{if .Active}}aria-current="page"{{end}} class="mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition {{if .Active}}bg-orange-50 font-bold text-orange-700{{else}}font-medium text-slate-600 hover:bg-slate-50 hover:text-orange-600{{end}}">
       {{if eq .Key "dashboard"}}<i class="fa-solid fa-table-cells-large size-5" aria-hidden="true"></i>{{end}}
       {{if eq .Key "trainee-assessments"}}<i class="fa-solid fa-clipboard-check size-5" aria-hidden="true"></i>{{end}}
+      {{if eq .Key "hrd-assessments"}}<i class="fa-solid fa-calendar-check size-5 shrink-0" aria-hidden="true"></i>{{end}}
       {{if eq .Key "placement-change-requests"}}<i class="fa-solid fa-arrow-right-arrow-left size-5" aria-hidden="true"></i>{{end}}
       {{if eq .Key "my-team"}}<i class="fa-solid fa-people-group size-5" aria-hidden="true"></i>{{end}}
       {{if eq .Key "hrd-reports"}}<i class="fa-solid fa-file-invoice size-5 shrink-0" aria-hidden="true"></i>{{end}}

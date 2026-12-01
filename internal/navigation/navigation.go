@@ -36,12 +36,13 @@ type definition struct {
 var definitions = []definition{
 	{group: "Menu utama", key: "dashboard", label: "Dashboard", url: "/"},
 	{group: "Penilaian", key: "trainee-assessments", label: "Penilaian Trainee Khusus", url: "/assessments", permission: "trainee_assessments.view"},
-	{group: "Kepegawaian", key: "placement-change-requests", label: "Pengajuan Penempatan", url: "/placement-change-requests", permission: "placement_change_requests.view"},
-	{group: "Kepegawaian", key: "my-team", label: "Tim Saya", url: "/my-team", permission: "team.view"},
+	{group: "Penilaian", key: "hrd-assessments", label: "Penilaian Umum HRD", url: "/hrd-assessments", permission: "hrd_assessments.view"},
 	{group: "Laporan", key: "trainee-assessment-reports", label: "Laporan Penilaian Khusus", url: "/reports/trainee-assessments", permission: "trainee_assessment_reports.view"},
-	{group: "Laporan", key: "employee-reports", label: "Laporan per Karyawan", url: "/reports/employees", permission: "employee_reports.view"},
 	{group: "Laporan", key: "hrd-reports", label: "Laporan Bulanan HRD Umum", url: "/reports/hrd-assessments", permission: "hrd_assessments.view"},
+	{group: "Laporan", key: "employee-reports", label: "Laporan per Karyawan", url: "/reports/employees", permission: "employee_reports.view"},
 	{group: "Laporan", key: "combined-reports", label: "Laporan Gabungan", url: "/reports/combined-assessments", permission: "hrd_assessments.view"},
+	{group: "Kepegawaian", key: "my-team", label: "Tim Saya", url: "/my-team", permission: "team.view"},
+	{group: "Kepegawaian", key: "placement-change-requests", label: "Pengajuan Penempatan", url: "/placement-change-requests", permission: "placement_change_requests.view"},
 	{group: "Master Data", parent: "master", key: "stores", label: "Store", url: "/master/stores", permission: "stores.view"},
 	{group: "Master Data", parent: "master", key: "departments", label: "Bagian", url: "/master/departments", permission: "departments.view"},
 	{group: "Master Data", parent: "master", key: "positions", label: "Jabatan", url: "/master/positions", permission: "positions.view"},
@@ -55,7 +56,6 @@ var definitions = []definition{
 	{group: "Pengaturan", parent: "assessment-settings", key: "assessment-score-rules", label: "Aturan Skor", url: "/master/assessment-score-rules", permission: "assessment_score_rules.view"},
 	{group: "Pengaturan", parent: "assessment-settings", key: "assessment-rubrics", label: "Periode Rubrik", url: "/master/assessment-rubrics", permission: "assessment_rubrics.view"},
 	{group: "Pengaturan", parent: "assessment-settings", key: "assessment-result-categories", label: "Kategori Hasil", url: "/master/assessment-result-categories", permission: "assessment_result_categories.view"},
-	{group: "Pengaturan", parent: "general-assessment-settings", key: "hrd-assessments", label: "Penilaian Bulanan HRD", url: "/hrd-assessments", permission: "hrd_assessments.view"},
 	{group: "Pengaturan", parent: "general-assessment-settings", key: "hrd-categories", label: "Kategori Potongan HRD", url: "/master/hrd-categories", permission: "hrd_categories.view"},
 	{group: "Pengaturan", parent: "general-assessment-settings", key: "hrd-rules", label: "Aturan Potongan HRD", url: "/master/hrd-rules", permission: "hrd_rules.view"},
 	{group: "Pengelolaan", parent: "access", key: "users", label: "User", url: "/settings/users", permission: "users.view"},
@@ -155,7 +155,7 @@ func (s *Service) Menus(ctx context.Context, user auth.SessionUser, activePage s
 		for _, item := range assessmentItems {
 			open = open || item.Active
 		}
-		groups[index].Items = append(groups[index].Items, Item{Key: "assessment-settings", Label: "Penilaian Khusus", Open: open, Active: open, Children: assessmentItems})
+		groups[index].Items = append(groups[index].Items, Item{Key: "assessment-settings", Label: "Pengaturan Khusus", Open: open, Active: open, Children: assessmentItems})
 	}
 	if items := children["general-assessment-settings"]; len(items) > 0 {
 		index, exists := indexes["Pengaturan"]
@@ -168,7 +168,7 @@ func (s *Service) Menus(ctx context.Context, user auth.SessionUser, activePage s
 		for _, item := range items {
 			open = open || item.Active
 		}
-		groups[index].Items = append(groups[index].Items, Item{Key: "general-assessment-settings", Label: "Penilaian Umum", Open: open, Active: open, Children: items})
+		groups[index].Items = append(groups[index].Items, Item{Key: "general-assessment-settings", Label: "Pengaturan Umum", Open: open, Active: open, Children: items})
 	}
 	return groups, nil
 }
