@@ -8,6 +8,7 @@ import (
 	"mksiaga/internal/view"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -31,6 +32,27 @@ func TestTemplates(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
+	data["CanHRDReport"] = true
+	data["GeneralTab"] = true
+	data["GeneralYear"] = 2026
+	data["GeneralYears"] = []int{2026, 2025}
+	data["GeneralMonths"] = []GeneralMonth{
+		{Label: "Desember 2026", Status: "unreviewed"},
+		{ID: 1, Label: "November 2026", Status: "final", Percentage: 25, Findings: []GeneralFinding{{Category: "Seragam", Percentage: sql.NullFloat64{Valid: true, Float64: 25}}}},
+		{ID: 2, Label: "Oktober 2026", Status: "draft", Sanctions: 1, Findings: []GeneralFinding{{Category: "HP", Sanction: true}}},
+	}
+	w := httptest.NewRecorder()
+	if e = renderer.Instance("employeereport/detail.html", data).Render(w); e != nil {
+		t.Fatal(e)
+	}
+	for _, want := range []string{"Nilai Khusus", "Nilai Umum", "Desember 2026", "Belum diperiksa", "25%", "Sanksi"} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Fatalf("missing %s", want)
+		}
+	}
+	if strings.Contains(w.Body.String(), "data-employee-chart") {
+		t.Fatal("special chart rendered in general tab")
+	}
 }
 func TestDatabaseReadOnly(t *testing.T) {
 	dsn := os.Getenv("TEST_EMPLOYEE_REPORT_DSN")
@@ -48,6 +70,11 @@ func TestDatabaseReadOnly(t *testing.T) {
 		t.Fatal(e)
 	}
 	if len(employees) > 0 {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("GET", "/reports/employees/1?tab=general", nil)
+		if e = h.generalReport(c, employees[0].ID, gin.H{}); e != nil {
+			t.Fatal(e)
+		}
 		if _, e = h.assessments(context.Background(), employees[0].ID, 0, true); e != nil {
 			t.Fatal(e)
 		}

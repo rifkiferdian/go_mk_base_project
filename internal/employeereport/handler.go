@@ -284,6 +284,15 @@ func (h *Handler) render(c *gin.Context, page string, data gin.H) {
 		}
 	}
 	data["CanHRDReport"] = canHRD
+	data["GeneralTab"] = canHRD && c.Query("tab") == "general"
+	if page == "detail" && canHRD {
+		if employee, ok := data["Employee"].(Employee); ok {
+			if err := h.generalReport(c, employee.ID, data); err != nil {
+				h.fail(c, err)
+				return
+			}
+		}
+	}
 	data["AppName"] = h.app
 	data["Title"] = "Laporan per Karyawan"
 	data["Section"] = "Laporan"

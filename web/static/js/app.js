@@ -1,3 +1,10 @@
+document.querySelectorAll("[data-general-month-link]").forEach(link => {
+  link.addEventListener("click", () => {
+    const detail = document.getElementById(link.hash.slice(1));
+    if (detail) detail.open = true;
+  });
+});
+
 document.querySelectorAll("[data-question-group-filter]").forEach((filter) => {
   const search = filter.querySelector("[data-group-search]");
   const status = filter.querySelector("[data-group-status]");
