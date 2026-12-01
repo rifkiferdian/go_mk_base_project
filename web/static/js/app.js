@@ -1,3 +1,14 @@
+document.querySelectorAll("[data-history-back]").forEach(link => {
+  link.addEventListener("click", event => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (!document.referrer || window.history.length <= 1) return;
+    const previous = new URL(document.referrer);
+    if (previous.origin !== window.location.origin) return;
+    event.preventDefault();
+    window.history.back();
+  });
+});
+
 document.querySelectorAll("[data-general-month-link]").forEach(link => {
   link.addEventListener("click", () => {
     const detail = document.getElementById(link.hash.slice(1));
@@ -47,6 +58,92 @@ document.querySelectorAll("[data-hrd-bulk]").forEach(form => {
       form.querySelector("[data-hrd-selected]").textContent = "Pilih minimal satu karyawan.";
     }
   });
+});
+
+document.querySelectorAll("[data-hrd-employee]").forEach(select => {
+  const options = [...select.options].filter(option => option.value);
+  const wrapper = document.createElement("div");
+  wrapper.className = "relative mt-2";
+  wrapper.innerHTML = `<div class="relative"><i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-slate-400" aria-hidden="true"></i><input data-employee-search type="text" autocomplete="off" role="combobox" aria-label="Cari karyawan berdasarkan NIK, nama, atau jabatan" aria-autocomplete="list" aria-expanded="false" aria-controls="hrdEmployeeResults" required placeholder="Cari NIK, nama, atau jabatan karyawan..." class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-10 text-sm font-normal outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100"><button data-employee-clear type="button" aria-label="Hapus pilihan karyawan" class="absolute right-2 top-1/2 hidden size-8 -translate-y-1/2 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div><div id="hrdEmployeeResults" role="listbox" aria-label="Hasil pencarian karyawan" class="absolute z-40 mt-2 hidden max-h-72 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"></div>`;
+  select.before(wrapper);
+  select.required = false;
+  select.hidden = true;
+  const input = wrapper.querySelector("[data-employee-search]");
+  const clear = wrapper.querySelector("[data-employee-clear]");
+  const list = wrapper.querySelector('[role="listbox"]');
+  let matches = [], active = -1;
+  const close = () => {
+    list.classList.add("hidden");
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+    active = -1;
+  };
+  const choose = option => {
+    select.value = option.value;
+    input.value = option.textContent.trim();
+    input.setCustomValidity("");
+    clear.classList.remove("hidden");
+    clear.classList.add("grid");
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    close();
+  };
+  const render = () => {
+    const query = input.value.trim().toLocaleLowerCase("id");
+    matches = options.filter(option => option.textContent.toLocaleLowerCase("id").includes(query)).slice(0, 50);
+    list.replaceChildren();
+    matches.forEach((option, i) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.id = `hrdEmployeeOption${i}`;
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", String(i === active));
+      button.className = "flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-xs font-normal text-slate-700 hover:bg-orange-50 hover:text-orange-700";
+      button.innerHTML = '<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-orange-100 text-orange-700"><i class="fa-solid fa-user" aria-hidden="true"></i></span><span class="min-w-0 flex-1"><strong class="block"></strong><small class="mt-1 block text-[10px] text-slate-400">Staff aktif</small></span>';
+      button.querySelector("strong").textContent = option.textContent.trim();
+      button.addEventListener("mousedown", event => event.preventDefault());
+      button.addEventListener("click", () => choose(option));
+      list.append(button);
+      if (i === active) {
+        button.classList.add("bg-orange-50", "text-orange-700");
+        input.setAttribute("aria-activedescendant", button.id);
+        button.scrollIntoView({ block: "nearest" });
+      }
+    });
+    if (!matches.length) {
+      const empty = document.createElement("p");
+      empty.className = "px-3 py-5 text-center text-xs font-normal text-slate-400";
+      empty.textContent = "Karyawan tidak ditemukan.";
+      list.append(empty);
+    }
+    list.classList.remove("hidden");
+    input.setAttribute("aria-expanded", "true");
+  };
+  const reset = () => {
+    select.value = "";
+    input.setCustomValidity("Pilih karyawan dari hasil pencarian.");
+    clear.classList.add("hidden");
+    clear.classList.remove("grid");
+    input.removeAttribute("aria-activedescendant");
+    active = -1;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  input.addEventListener("focus", render);
+  input.addEventListener("input", () => { reset(); render(); });
+  input.addEventListener("keydown", event => {
+    if (["ArrowDown", "ArrowUp"].includes(event.key)) {
+      event.preventDefault();
+      if (list.classList.contains("hidden")) render();
+      active = event.key === "ArrowDown" ? Math.min(active + 1, matches.length - 1) : Math.max(active - 1, 0);
+      render();
+    } else if (event.key === "Enter" && !list.classList.contains("hidden")) {
+      event.preventDefault();
+      if (active >= 0 && matches[active]) choose(matches[active]);
+    } else if (event.key === "Escape" || event.key === "Tab") close();
+  });
+  clear.addEventListener("click", () => { input.value = ""; reset(); input.focus(); render(); });
+  document.addEventListener("click", event => { if (!wrapper.contains(event.target)) close(); });
+  const selected = select.selectedOptions[0];
+  if (selected?.value) choose(selected);
 });
 
 document.querySelectorAll("[data-hrd-input]").forEach(form => {
@@ -844,13 +941,16 @@ if (["/master/employees", "/master/employee-assignments"].includes(window.locati
 
 document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   const nextElement = filter.nextElementSibling;
-  const table = nextElement?.matches("[data-filter-table]")
+  const table = filter.dataset.filterTarget
+    ? document.getElementById(filter.dataset.filterTarget)
+    : nextElement?.matches("[data-filter-table]")
     ? nextElement
     : filter.parentElement?.querySelector("[data-filter-table]");
   if (!table?.matches("[data-filter-table]")) return;
 
   const search = filter.querySelector("[data-filter-search]");
   const guard = filter.querySelector("[data-filter-guard]");
+  const store = filter.querySelector("[data-filter-store]");
   const extra = filter.querySelector("[data-filter-extra]");
   const department = filter.querySelector("[data-filter-department]");
   const status = filter.querySelector("[data-filter-status]");
@@ -868,16 +968,26 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   const mobileList = previousSection?.querySelector("[data-filter-row]") ? previousSection : null;
   const mobileRows = [...mobileList?.querySelectorAll("[data-filter-row]") ?? []];
   const mobileEmpty = mobileList?.querySelector("[data-filter-empty]");
-  const pageSize = 25;
+  let pageSize = 25;
   let currentPage = 1;
 
-  const pagination = document.createElement("nav");
+  const paginationTarget = filter.dataset.paginationTarget
+    ? document.getElementById(filter.dataset.paginationTarget) : null;
+  const pagination = paginationTarget ?? document.createElement("nav");
   pagination.setAttribute("aria-label", "Navigasi halaman tabel");
   pagination.className = "mt-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between";
-  pagination.innerHTML = '<p data-pagination-info class="text-center text-xs text-slate-500 sm:text-left"></p><div data-pagination-buttons class="flex flex-wrap items-center justify-center gap-1.5"></div>';
-  table.insertAdjacentElement("afterend", pagination);
+  if (!paginationTarget) {
+    pagination.innerHTML = '<p data-pagination-info class="text-center text-xs text-slate-500 sm:text-left"></p><div data-pagination-buttons class="flex flex-wrap items-center justify-center gap-1.5"></div>';
+    table.insertAdjacentElement("afterend", pagination);
+  }
   const paginationInfo = pagination.querySelector("[data-pagination-info]");
   const paginationButtons = pagination.querySelector("[data-pagination-buttons]");
+  const pageSizeControl = pagination.querySelector("[data-page-size]");
+  pageSizeControl?.addEventListener("change", () => {
+    const requested = Number(pageSizeControl.value);
+    pageSize = [10,25,50,100].includes(requested) ? requested : 25;
+    applyAccessFilter(true);
+  });
 
   const existingOptions = new Set([...guard?.options ?? []].map((option) => option.value));
   [...new Set(rows.map((row) => row.dataset.filterGuard).filter((value) => value && !existingOptions.has(value)))]
@@ -892,6 +1002,7 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
       .forEach((value) => select.add(new Option(value, value)));
   };
   populateFilterOptions(extra, "filterExtra");
+  populateFilterOptions(store, "filterStore");
   populateFilterOptions(department, "filterDepartment");
   populateFilterOptions(status, "filterStatus");
   if (supervisor?.matches("select")) populateFilterOptions(supervisor, "filterSupervisor");
@@ -964,13 +1075,14 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
     const filteredRows = rows.filter((row) => {
       const matchesSearch = (row.dataset.filterSearch ?? "").toLowerCase().includes(query);
       const matchesGuard = !selectedGuard || row.dataset.filterGuard === selectedGuard;
+      const matchesStore = !store?.value || row.dataset.filterStore === store.value;
       const matchesExtra = !selectedExtra || row.dataset.filterExtra === selectedExtra;
       const matchesDepartment = !selectedDepartment || row.dataset.filterDepartment === selectedDepartment;
       const matchesStatus = !selectedStatus || row.dataset.filterStatus === selectedStatus;
       const matchesSupervisor = !selectedSupervisor || (row.dataset.filterSupervisor ?? "").toLowerCase().includes(selectedSupervisor);
       const matchesEmployment = !employment?.value || row.dataset.filterEmployment === employment.value;
       const matchesQuestionGroup = !questionGroup?.value || row.dataset.filterQuestionGroup === questionGroup.value;
-      return matchesQuestionGroup && matchesEmployment && matchesSearch && matchesGuard && matchesExtra && matchesDepartment && matchesStatus && matchesSupervisor;
+      return matchesStore && matchesQuestionGroup && matchesEmployment && matchesSearch && matchesGuard && matchesExtra && matchesDepartment && matchesStatus && matchesSupervisor;
     });
     const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
     currentPage = Math.min(currentPage, totalPages);
@@ -995,6 +1107,7 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
 
   search?.addEventListener("input", () => applyAccessFilter(true));
   guard?.addEventListener("change", () => applyAccessFilter(true));
+  store?.addEventListener("change", () => applyAccessFilter(true));
   extra?.addEventListener("change", () => applyAccessFilter(true));
   department?.addEventListener("change", () => {
     updateDependentExtra();
@@ -1011,7 +1124,7 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   status?.addEventListener("change", () => applyAccessFilter(true));
   supervisor?.addEventListener(supervisor.matches("select") ? "change" : "input", () => applyAccessFilter(true));
   filter.querySelector("[data-filter-reset]")?.addEventListener("click", () => {
-    [search, guard, extra, department, status, employment, supervisor, questionGroup].forEach(control => {
+    [search, guard, store, extra, department, status, employment, supervisor, questionGroup].forEach(control => {
       if (control) control.value = "";
     });
     updateDependentExtra();

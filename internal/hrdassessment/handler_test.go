@@ -50,6 +50,7 @@ func TestHRDTemplates(t *testing.T) {
 		a.Status = status
 		a.Details = nil
 		data["Assessment"] = a
+		data["CanManageHRD"] = true
 		w := httptest.NewRecorder()
 		if e = renderer.Instance("hrdassessment/detail.html", data).Render(w); e != nil {
 			t.Fatal(e)
@@ -61,6 +62,17 @@ func TestHRDTemplates(t *testing.T) {
 		if !strings.Contains(w.Body.String(), expected) {
 			t.Fatalf("missing review status %s", status)
 		}
+		if !strings.Contains(w.Body.String(), "Edit penilaian") {
+			t.Fatalf("missing edit action for %s", status)
+		}
+	}
+	data["CanManageHRD"] = false
+	w := httptest.NewRecorder()
+	if e = renderer.Instance("hrdassessment/detail.html", data).Render(w); e != nil {
+		t.Fatal(e)
+	}
+	if strings.Contains(w.Body.String(), "Edit penilaian") {
+		t.Fatal("edit action shown without manage permission")
 	}
 }
 func TestMasterDatabaseReadOnly(t *testing.T) {

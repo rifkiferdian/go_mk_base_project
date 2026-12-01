@@ -16,6 +16,7 @@ type CombinedRow struct {
 	EmployeeID, GeneralID, SpecialID                 uint64
 	Number, Name, Supervisor, Position, Store, Notes string
 	GeneralStatus                                    string
+	GeneralNotes                                     string
 	General, Special                                 sql.NullFloat64
 	GeneralCount, Sanctions                          int
 	GeneralValues                                    []float64
@@ -36,6 +37,19 @@ func combinedAmount(general, special float64) int64 {
 	return int64(math.Round(float64(appreciationBase) * math.Max(0, math.Min(1, remaining))))
 }
 
+func combinedNotes(notes ...string) string {
+	var parts []string
+	seen := map[string]bool{}
+	for _, note := range notes {
+		note = strings.Join(strings.Fields(note), " ")
+		if note != "" && !seen[note] {
+			parts = append(parts, note)
+			seen[note] = true
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
 func (h *Handler) Combined(c *gin.Context) {
 	period := c.Query("period")
 	if period == "" {
@@ -47,7 +61,7 @@ func (h *Handler) Combined(c *gin.Context) {
 	}
 	start, _ := time.Parse("2006-01", period)
 	end := start.AddDate(0, 1, 0).Format("2006-01-02")
-	rows, e := h.db.QueryContext(c, `SELECT e.id,e.employee_number,e.name,COALESCE(t.trainee_position_name,g.position_name,p.name,''),COALESCE(t.store_name,g.store_name,s.name,''),COALESCE((SELECT GROUP_CONCAT(DISTINCT se.name ORDER BY se.name SEPARATOR ', ') FROM employee_reporting_lines rl JOIN employee_assignments sa ON sa.id=rl.supervisor_assignment_id JOIN employees se ON se.id=sa.employee_id WHERE rl.employee_assignment_id=COALESCE(t.trainee_assignment_id,a.id) AND rl.started_at<=LAST_DAY(?) AND (rl.ended_at IS NULL OR rl.ended_at>=?)),''),COALESCE(g.id,0),COALESCE(g.status,'unreviewed'),COALESCE(t.id,0),v.deduction_percentage,COALESCE(t.notes,'')
+	rows, e := h.db.QueryContext(c, `SELECT e.id,e.employee_number,e.name,COALESCE(t.trainee_position_name,g.position_name,p.name,''),COALESCE(t.store_name,g.store_name,s.name,''),COALESCE((SELECT GROUP_CONCAT(DISTINCT se.name ORDER BY se.name SEPARATOR ', ') FROM employee_reporting_lines rl JOIN employee_assignments sa ON sa.id=rl.supervisor_assignment_id JOIN employees se ON se.id=sa.employee_id WHERE rl.employee_assignment_id=COALESCE(t.trainee_assignment_id,a.id) AND rl.started_at<=LAST_DAY(?) AND (rl.ended_at IS NULL OR rl.ended_at>=?)),''),COALESCE(g.id,0),COALESCE(g.status,'unreviewed'),COALESCE(t.id,0),v.deduction_percentage,COALESCE(t.notes,''),CASE WHEN g.status='final' THEN COALESCE(g.notes,'') ELSE '' END
  FROM employees e
  LEFT JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL
  LEFT JOIN positions p ON p.id=a.position_id
@@ -65,7 +79,7 @@ func (h *Handler) Combined(c *gin.Context) {
 	var report []CombinedRow
 	for rows.Next() {
 		var r CombinedRow
-		if e = rows.Scan(&r.EmployeeID, &r.Number, &r.Name, &r.Position, &r.Store, &r.Supervisor, &r.GeneralID, &r.GeneralStatus, &r.SpecialID, &r.Special, &r.Notes); e != nil {
+		if e = rows.Scan(&r.EmployeeID, &r.Number, &r.Name, &r.Position, &r.Store, &r.Supervisor, &r.GeneralID, &r.GeneralStatus, &r.SpecialID, &r.Special, &r.Notes, &r.GeneralNotes); e != nil {
 			rows.Close()
 			h.fail(c, e)
 			return
@@ -78,22 +92,25 @@ func (h *Handler) Combined(c *gin.Context) {
 		h.fail(c, e)
 		return
 	}
-	details, e := h.db.QueryContext(c, `SELECT d.assessment_id,d.deduction_percentage,d.is_sanction FROM hrd_monthly_assessment_details d JOIN hrd_monthly_assessments g ON g.id=d.assessment_id WHERE g.period_month=? AND g.status='final' AND (d.deduction_percentage>0 OR d.is_sanction=1)`, period+"-01")
+	details, e := h.db.QueryContext(c, `SELECT d.assessment_id,d.deduction_percentage,d.is_sanction,d.notes FROM hrd_monthly_assessment_details d JOIN hrd_monthly_assessments g ON g.id=d.assessment_id WHERE g.period_month=? AND g.status='final' AND (d.deduction_percentage>0 OR d.is_sanction=1) ORDER BY d.sort_order,d.id`, period+"-01")
 	if e != nil {
 		h.fail(c, e)
 		return
 	}
 	percentages := map[uint64][]float64{}
 	sanctions := map[uint64]int{}
+	categoryNotes := map[uint64][]string{}
 	for details.Next() {
 		var id uint64
 		var pct sql.NullFloat64
 		var sanction bool
-		if e = details.Scan(&id, &pct, &sanction); e != nil {
+		var note string
+		if e = details.Scan(&id, &pct, &sanction, &note); e != nil {
 			details.Close()
 			h.fail(c, e)
 			return
 		}
+		categoryNotes[id] = append(categoryNotes[id], note)
 		if sanction {
 			sanctions[id]++
 		} else if pct.Valid {
@@ -127,7 +144,9 @@ func (h *Handler) Combined(c *gin.Context) {
 			total += amount
 			ready++
 		}
-		r.Notes = strings.TrimSpace(r.Notes)
+		notes := []string{r.Notes, r.GeneralNotes}
+		notes = append(notes, categoryNotes[r.GeneralID]...)
+		r.Notes = combinedNotes(notes...)
 	}
 	if c.Query("export") == "excel" {
 		data, err := combinedWorkbook(report)

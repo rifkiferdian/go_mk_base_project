@@ -35,7 +35,7 @@ type definition struct {
 
 var definitions = []definition{
 	{group: "Menu utama", key: "dashboard", label: "Dashboard", url: "/"},
-	{group: "Penilaian", key: "trainee-assessments", label: "Penilaian Trainee", url: "/assessments", permission: "trainee_assessments.view"},
+	{group: "Penilaian", key: "trainee-assessments", label: "Penilaian Trainee Khusus", url: "/assessments", permission: "trainee_assessments.view"},
 	{group: "Kepegawaian", key: "placement-change-requests", label: "Pengajuan Penempatan", url: "/placement-change-requests", permission: "placement_change_requests.view"},
 	{group: "Kepegawaian", key: "my-team", label: "Tim Saya", url: "/my-team", permission: "team.view"},
 	{group: "Laporan", key: "trainee-assessment-reports", label: "Laporan Penilaian Khusus", url: "/reports/trainee-assessments", permission: "trainee_assessment_reports.view"},

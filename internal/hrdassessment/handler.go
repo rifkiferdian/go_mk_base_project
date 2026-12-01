@@ -201,10 +201,6 @@ func (h *Handler) Form(c *gin.Context) {
 			h.fail(c, e)
 			return
 		}
-		if a.Status == "final" {
-			c.Redirect(303, fmt.Sprintf("/hrd-assessments/%d", a.ID))
-			return
-		}
 	}
 	cats, e := h.categories(c)
 	if e != nil {
@@ -366,10 +362,6 @@ func (h *Handler) Save(c *gin.Context) {
 			h.fail(c, e)
 			return
 		}
-		if oldStatus == "final" {
-			h.message(c, "error", "Penilaian final terkunci.")
-			return
-		}
 	}
 	var number, name, position, department, store, employment string
 	e = tx.QueryRowContext(c, `SELECT e.employee_number,e.name,COALESCE(p.name,''),COALESCE(d.name,''),COALESCE(s.name,''),COALESCE(ep.employment_status,'') FROM employees e LEFT JOIN employee_profiles ep ON ep.employee_id=e.id LEFT JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL LEFT JOIN positions p ON p.id=a.position_id LEFT JOIN departments d ON d.id=a.department_id LEFT JOIN stores s ON s.id=a.store_id JOIN job_levels j ON j.id=p.job_level_id AND j.code='staff' WHERE e.id=? AND e.status='active'`, eid).Scan(&number, &name, &position, &department, &store, &employment)
@@ -433,6 +425,22 @@ func (h *Handler) message(c *gin.Context, key, msg string) {
 }
 func (h *Handler) render(c *gin.Context, page string, data gin.H) {
 	u, _ := auth.CurrentUser(c)
+	if page == "detail" {
+		canManage := false
+		for _, role := range strings.Split(u.RoleName, ",") {
+			if strings.TrimSpace(role) == "superadmin" {
+				canManage = true
+			}
+		}
+		if !canManage {
+			err := h.db.QueryRowContext(c, `SELECT EXISTS(SELECT 1 FROM permissions p WHERE p.name='hrd_assessments.manage' AND p.guard_name='web' AND (EXISTS(SELECT 1 FROM user_store_permissions usp WHERE usp.user_store_id=? AND usp.permission_id=p.id) OR EXISTS(SELECT 1 FROM user_store_roles usr JOIN role_permissions rp ON rp.role_id=usr.role_id WHERE usr.user_store_id=? AND rp.permission_id=p.id)))`, u.UserStoreID, u.UserStoreID).Scan(&canManage)
+			if err != nil {
+				h.fail(c, err)
+				return
+			}
+		}
+		data["CanManageHRD"] = canManage
+	}
 	key := "hrd-assessments"
 	if v, ok := data["NavigationKey"].(string); ok {
 		key = v

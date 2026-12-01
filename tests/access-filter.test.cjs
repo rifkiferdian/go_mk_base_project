@@ -1,0 +1,62 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+test('nested HRD filters resolve explicit table and filter/reset/paginate', () => {
+  const element = () => ({
+    value: '', textContent: '', options: [{ value: '' }], dataset: {}, listeners: {}, children: [],
+    classList: { hidden: false, toggle(_, value) { this.hidden = value; } },
+    querySelector() { return null; }, matches() { return false; },
+    addEventListener(name, fn) { this.listeners[name] = fn; },
+    add(option) { this.options.push(option); }, setAttribute() {}, getAttribute() { return null; },
+    append(...items) { this.children.push(...items); }, replaceChildren() { this.children = []; },
+    insertAdjacentElement() {},
+  });
+  const controls = Object.fromEntries(['search','guard','store','extra','status','count','reset'].map(key => [key, element()]));
+  const rows = Array.from({ length: 30 }, (_, i) => ({ ...element(), dataset: {
+    filterSearch: `Staff ${i}`, filterGuard: i % 2 ? 'Kasir' : 'Security',
+    filterStore: i < 10 ? 'MK-1' : 'MK-2',
+    filterStatus: i % 2 ? 'final' : 'unreviewed', filterExtra: i % 2 ? 'Dengan pelanggaran' : 'Tanpa temuan tercatat',
+  } }));
+  const empty = element();
+  const table = { ...element(), matches: selector => selector === '[data-filter-table]',
+    querySelectorAll: () => rows, querySelector: () => empty };
+  const paginationButtons = element(), paginationInfo = element(), pageSize = element();
+  pageSize.value = '25';
+  const pagination = { ...element(), querySelector: selector => ({ '[data-pagination-buttons]': paginationButtons, '[data-pagination-info]': paginationInfo, '[data-page-size]': pageSize })[selector] ?? null };
+  const filter = { ...element(), dataset: { filterTarget: 'hrd-report-table', paginationTarget: 'report-pages' },
+    parentElement: { querySelector: () => null },
+    querySelector: selector => controls[selector.match(/data-filter-(\w+)/)?.[1]] ?? null };
+  const document = {
+    querySelectorAll: () => [filter], getElementById: id => id === 'hrd-report-table' ? table : id === 'report-pages' ? pagination : null,
+    createElement: () => ({ ...element(), querySelector: () => element() }),
+  };
+  const source = fs.readFileSync(path.join(__dirname, '../web/static/js/app.js'), 'utf8');
+  const start = source.indexOf('document.querySelectorAll("[data-access-filter]")');
+  const end = source.indexOf('document.querySelectorAll("[data-permission-select]")', start);
+  vm.runInNewContext(source.slice(start, end), { document, Option: function(text, value) { this.text = text; this.value = value; } });
+  const visible = () => rows.filter(row => !row.classList.hidden).length;
+  assert.equal(controls.count.textContent, '30 data');
+  assert.equal(visible(), 25);
+  paginationButtons.children.at(-1).listeners.click();
+  assert.equal(visible(), 5);
+  assert.match(paginationInfo.textContent, /26.*30/);
+  pageSize.value = '10'; pageSize.listeners.change();
+  assert.equal(visible(), 10);
+  pageSize.value = '25'; pageSize.listeners.change();
+  assert.ok(controls.guard.options.some(option => option.value === 'Security'));
+  controls.store.value = 'MK-1'; controls.store.listeners.change(); assert.equal(visible(), 10);
+  controls.guard.value = 'Security'; controls.guard.listeners.change(); assert.equal(visible(), 5);
+  controls.reset.listeners.click(); assert.equal(controls.store.value, '');
+  controls.search.value = 'Staff 29'; controls.search.listeners.input();
+  assert.equal(visible(), 1);
+  controls.reset.listeners.click(); assert.equal(visible(), 25);
+  controls.guard.value = 'Security'; controls.guard.listeners.change(); assert.equal(visible(), 15);
+  controls.status.value = 'final'; controls.status.listeners.change(); assert.equal(visible(), 0);
+  assert.equal(empty.classList.hidden, false);
+  controls.reset.listeners.click();
+  controls.extra.value = 'Dengan pelanggaran'; controls.extra.listeners.change(); assert.equal(visible(), 15);
+  controls.reset.listeners.click(); assert.equal(controls.count.textContent, '30 data');
+});
