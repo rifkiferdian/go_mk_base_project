@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
+	"mksiaga/internal/storescope"
 )
 
 const (
@@ -144,6 +145,13 @@ func RequirePermission(db *sql.DB, permission string) gin.HandlerFunc {
 			c.Abort()
 			return
 		}
+		scope, err := PermissionStoreScope(c, db, user.ID, permission)
+		if err != nil {
+			c.AbortWithStatus(500)
+			return
+		}
+		c.Set(storescope.Key, scope)
+		c.Request = c.Request.WithContext(storescope.With(c.Request.Context(), scope))
 		c.Next()
 	}
 }

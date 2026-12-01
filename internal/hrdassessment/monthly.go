@@ -1,6 +1,7 @@
 package hrdassessment
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-sql-driver/mysql"
 	"mksiaga/internal/auth"
+	"mksiaga/internal/storescope"
 )
 
 // Monthly includes staff without a saved assessment; absence never implies reviewed.
@@ -22,7 +24,7 @@ func (h *Handler) Monthly(c *gin.Context) {
 		h.message(c, "error", "Bulan tidak valid.")
 		return
 	}
-	rows, e := h.db.QueryContext(c, `SELECT e.id,e.employee_number,e.name,p.name,COALESCE(s.name,''),COALESCE(m.id,0),COALESCE(m.status,'unreviewed'),COALESCE(m.assessor_name,''),(SELECT COUNT(*) FROM hrd_monthly_assessment_details d WHERE d.assessment_id=m.id AND (d.is_sanction=1 OR d.deduction_percentage>0)) FROM employees e JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL JOIN positions p ON p.id=a.position_id LEFT JOIN stores s ON s.id=a.store_id JOIN job_levels j ON j.id=p.job_level_id AND j.code='staff' LEFT JOIN hrd_monthly_assessments m ON m.employee_id=e.id AND m.period_month=? WHERE e.status='active' ORDER BY e.name,e.id`, period+"-01")
+	rows, e := h.db.QueryContext(c, `SELECT e.id,e.employee_number,e.name,p.name,COALESCE(s.name,''),COALESCE(m.id,0),COALESCE(m.status,'unreviewed'),COALESCE(m.assessor_name,''),(SELECT COUNT(*) FROM hrd_monthly_assessment_details d WHERE d.assessment_id=m.id AND (d.is_sanction=1 OR d.deduction_percentage>0)) FROM employees e JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL JOIN positions p ON p.id=a.position_id LEFT JOIN stores s ON s.id=a.store_id JOIN job_levels j ON j.id=p.job_level_id AND j.code='staff' LEFT JOIN hrd_monthly_assessments m ON m.employee_id=e.id AND m.period_month=? AND `+storescope.SQL(c, "m.store_id")+` WHERE e.status='active' AND `+storescope.SQL(c, "a.store_id")+` ORDER BY e.name,e.id`, period+"-01")
 	if e != nil {
 		h.fail(c, e)
 		return
@@ -83,7 +85,7 @@ func (h *Handler) CompleteClear(c *gin.Context) {
 	u, _ := auth.CurrentUser(c)
 	created := int64(0)
 	for id := range ids {
-		result, err := tx.ExecContext(c, `INSERT INTO hrd_monthly_assessments(employee_id,period_month,employee_number,employee_name,position_name,department_name,store_name,employment_status,assessor_user_id,assessor_name,status,notes,finalized_at) SELECT e.id,?,e.employee_number,e.name,p.name,COALESCE(d.name,''),COALESCE(s.name,''),COALESCE(ep.employment_status,''),?,?,'final','',CURRENT_TIMESTAMP(6) FROM employees e JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL JOIN positions p ON p.id=a.position_id LEFT JOIN stores s ON s.id=a.store_id JOIN job_levels j ON j.id=p.job_level_id AND j.code='staff' LEFT JOIN employee_profiles ep ON ep.employee_id=e.id LEFT JOIN departments d ON d.id=a.department_id LEFT JOIN stores s ON s.id=a.store_id WHERE e.id=? AND e.status='active'`, period+"-01", u.ID, u.Name, id)
+		result, err := tx.ExecContext(c, `INSERT INTO hrd_monthly_assessments(store_id,employee_id,period_month,employee_number,employee_name,position_name,department_name,store_name,employment_status,assessor_user_id,assessor_name,status,notes,finalized_at) SELECT a.store_id,e.id,?,e.employee_number,e.name,p.name,COALESCE(d.name,''),COALESCE(s.name,''),COALESCE(ep.employment_status,''),?,?,'final','',CURRENT_TIMESTAMP(6) FROM employees e JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL JOIN positions p ON p.id=a.position_id JOIN job_levels j ON j.id=p.job_level_id AND j.code='staff' LEFT JOIN employee_profiles ep ON ep.employee_id=e.id LEFT JOIN departments d ON d.id=a.department_id LEFT JOIN stores s ON s.id=a.store_id WHERE e.id=? AND e.status='active' AND `+storescope.SQL(c, "a.store_id"), period+"-01", u.ID, u.Name, id)
 		if err != nil {
 			var me *mysql.MySQLError
 			if errors.As(err, &me) && me.Number == 1062 {
@@ -93,6 +95,10 @@ func (h *Handler) CompleteClear(c *gin.Context) {
 			return
 		}
 		n, _ := result.RowsAffected()
+		if n == 0 {
+			h.fail(c, sql.ErrNoRows)
+			return
+		}
 		created += n
 	}
 	if e = tx.Commit(); e != nil {

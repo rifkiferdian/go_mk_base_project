@@ -3,6 +3,7 @@ package employee
 import (
 	"context"
 	"errors"
+	"mksiaga/internal/storescope"
 	"net/mail"
 	"strings"
 	"time"
@@ -29,10 +30,10 @@ func (s *Service) ReportingLines(c context.Context) ([]ReportingLine, error) {
 	return s.repository.ReportingLines(c)
 }
 func (s *Service) EmployeeOptions(c context.Context) ([]Option, error) {
-	return s.repository.Options(c, `SELECT id,CONCAT(employee_number,' — ',name) FROM employees ORDER BY name`)
+	return s.repository.Options(c, `SELECT id,CONCAT(employee_number,' — ',name) FROM employees WHERE `+storescope.EmployeeSQL(c, "employees.id")+` ORDER BY name`)
 }
 func (s *Service) EmployeesWithoutProfile(c context.Context) ([]Option, error) {
-	return s.repository.Options(c, `SELECT e.id,CONCAT(e.employee_number,' — ',e.name) FROM employees e LEFT JOIN employee_profiles p ON p.employee_id=e.id WHERE p.employee_id IS NULL ORDER BY e.name`)
+	return s.repository.Options(c, `SELECT e.id,CONCAT(e.employee_number,' — ',e.name) FROM employees e LEFT JOIN employee_profiles p ON p.employee_id=e.id WHERE p.employee_id IS NULL AND `+storescope.EmployeeSQL(c, "e.id")+` ORDER BY e.name`)
 }
 func (s *Service) PositionOptions(c context.Context) ([]Option, error) {
 	return s.repository.Options(c, `SELECT p.id,CONCAT(l.name,' — ',p.name) FROM positions p JOIN job_levels l ON l.id=p.job_level_id ORDER BY l.rank_order,p.name`)
@@ -41,10 +42,10 @@ func (s *Service) DepartmentOptions(c context.Context) ([]Option, error) {
 	return s.repository.Options(c, `SELECT id,name FROM departments ORDER BY name`)
 }
 func (s *Service) StoreOptions(c context.Context) ([]Option, error) {
-	return s.repository.Options(c, `SELECT id,CONCAT(code,' — ',name) FROM stores WHERE deleted_at IS NULL AND status='active' ORDER BY name`)
+	return s.repository.Options(c, `SELECT id,CONCAT(code,' — ',name) FROM stores WHERE deleted_at IS NULL AND status='active' AND `+storescope.SQL(c, "id")+` ORDER BY name`)
 }
 func (s *Service) AssignmentOptions(c context.Context) ([]Option, error) {
-	return s.repository.Options(c, `SELECT a.id,CONCAT(e.employee_number,' — ',e.name,' (',p.name,')') FROM employee_assignments a JOIN employees e ON e.id=a.employee_id JOIN positions p ON p.id=a.position_id ORDER BY a.ended_at IS NULL DESC,e.name,a.started_at DESC`)
+	return s.repository.Options(c, `SELECT a.id,CONCAT(e.employee_number,' — ',e.name,' (',p.name,')') FROM employee_assignments a JOIN employees e ON e.id=a.employee_id JOIN positions p ON p.id=a.position_id WHERE `+storescope.SQL(c, "a.store_id")+` ORDER BY a.ended_at IS NULL DESC,e.name,a.started_at DESC`)
 }
 
 func (s *Service) CreateEmployee(c context.Context, x EmployeeInput) error {
@@ -66,9 +67,9 @@ func (s *Service) UpdateEmployee(c context.Context, id uint64, x EmployeeInput) 
 }
 func (s *Service) validEmployeeAssignment(c context.Context, x EmployeeInput) bool {
 	if x.PositionID == 0 && x.DepartmentID == 0 && x.StoreID == 0 && x.AssignmentStartedAt == "" {
-		return true
+		return storescope.All(c)
 	}
-	if x.PositionID == 0 || x.DepartmentID == 0 || x.StoreID == 0 || !validDate(x.AssignmentStartedAt, false) {
+	if !storescope.Allows(c, x.StoreID) || x.PositionID == 0 || x.DepartmentID == 0 || x.StoreID == 0 || !validDate(x.AssignmentStartedAt, false) {
 		return false
 	}
 	matches, err := s.repository.PositionMatchesDepartment(c, x.PositionID, x.DepartmentID)
@@ -117,6 +118,9 @@ func invalidEmployee(x EmployeeInput) bool {
 }
 
 func (s *Service) CreateProfile(c context.Context, x ProfileInput) error {
+	if _, e := s.repository.Employee(c, x.EmployeeID); e != nil {
+		return e
+	}
 	x = cleanProfile(x)
 	if invalidProfile(x) {
 		return ErrInvalid
@@ -135,6 +139,9 @@ func (s *Service) UpdateProfile(c context.Context, id uint64, x ProfileInput) er
 	return dbErr(s.repository.UpdateProfile(c, id, x))
 }
 func (s *Service) DeleteProfile(c context.Context, id uint64) error {
+	if _, e := s.repository.Profile(c, id); e != nil {
+		return e
+	}
 	return dbErr(s.repository.DeleteProfile(c, id))
 }
 func cleanProfile(x ProfileInput) ProfileInput {
@@ -156,6 +163,12 @@ func invalidProfile(x ProfileInput) bool {
 }
 
 func (s *Service) CreateAssignment(c context.Context, x AssignmentInput) error {
+	if !storescope.Allows(c, x.StoreID) {
+		return ErrInvalid
+	}
+	if _, e := s.repository.Employee(c, x.EmployeeID); e != nil {
+		return e
+	}
 	if invalidAssignment(x) || !s.positionMatchesDepartment(c, x) {
 		return ErrInvalid
 	}
@@ -163,6 +176,12 @@ func (s *Service) CreateAssignment(c context.Context, x AssignmentInput) error {
 }
 func (s *Service) UpdateAssignment(c context.Context, id uint64, x AssignmentInput) error {
 	if _, e := s.repository.Assignment(c, id); e != nil {
+		return e
+	}
+	if !storescope.Allows(c, x.StoreID) {
+		return ErrInvalid
+	}
+	if _, e := s.repository.Employee(c, x.EmployeeID); e != nil {
 		return e
 	}
 	if invalidAssignment(x) || !s.positionMatchesDepartment(c, x) {
@@ -200,6 +219,9 @@ func (s *Service) UpdateReportingLine(c context.Context, id uint64, x ReportingL
 	return dbErr(s.repository.UpdateReportingLine(c, id, x))
 }
 func (s *Service) DeleteReportingLine(c context.Context, id uint64) error {
+	if _, e := s.repository.ReportingLine(c, id); e != nil {
+		return e
+	}
 	return dbErr(s.repository.DeleteReportingLine(c, id))
 }
 func (s *Service) validateReporting(c context.Context, x ReportingLineInput) error {

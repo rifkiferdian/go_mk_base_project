@@ -3,6 +3,7 @@ package hrdassessment
 import (
 	"database/sql"
 	"math"
+	"mksiaga/internal/storescope"
 	"strconv"
 	"strings"
 	"time"
@@ -67,10 +68,10 @@ func (h *Handler) Combined(c *gin.Context) {
  LEFT JOIN positions p ON p.id=a.position_id
  LEFT JOIN job_levels j ON j.id=p.job_level_id
  LEFT JOIN stores s ON s.id=a.store_id
- LEFT JOIN hrd_monthly_assessments g ON g.employee_id=e.id AND g.period_month=?
- LEFT JOIN trainee_assessments t ON t.id=(SELECT ta.id FROM trainee_assessments ta WHERE ta.trainee_employee_id=e.id AND ta.status='final' AND ta.assessment_date>=? AND ta.assessment_date<? ORDER BY ta.assessment_date DESC,ta.id DESC LIMIT 1)
+ LEFT JOIN hrd_monthly_assessments g ON g.employee_id=e.id AND g.period_month=? AND `+storescope.SQL(c, "g.store_id")+`
+ LEFT JOIN trainee_assessments t ON t.id=(SELECT ta.id FROM trainee_assessments ta WHERE ta.trainee_employee_id=e.id AND ta.status='final' AND `+storescope.SQL(c, "ta.store_id")+` AND ta.assessment_date>=? AND ta.assessment_date<? ORDER BY ta.assessment_date DESC,ta.id DESC LIMIT 1)
  LEFT JOIN trainee_assessment_results v ON v.assessment_id=t.id
- WHERE (e.status='active' AND j.code='staff') OR g.id IS NOT NULL OR t.id IS NOT NULL
+ WHERE (e.status='active' AND j.code='staff' AND `+storescope.SQL(c, "a.store_id")+`) OR g.id IS NOT NULL OR t.id IS NOT NULL
  ORDER BY e.name,e.id`, period+"-01", period+"-01", period+"-01", period+"-01", end)
 	if e != nil {
 		h.fail(c, e)
@@ -92,7 +93,7 @@ func (h *Handler) Combined(c *gin.Context) {
 		h.fail(c, e)
 		return
 	}
-	details, e := h.db.QueryContext(c, `SELECT d.assessment_id,d.deduction_percentage,d.is_sanction,d.notes FROM hrd_monthly_assessment_details d JOIN hrd_monthly_assessments g ON g.id=d.assessment_id WHERE g.period_month=? AND g.status='final' AND (d.deduction_percentage>0 OR d.is_sanction=1) ORDER BY d.sort_order,d.id`, period+"-01")
+	details, e := h.db.QueryContext(c, `SELECT d.assessment_id,d.deduction_percentage,d.is_sanction,d.notes FROM hrd_monthly_assessment_details d JOIN hrd_monthly_assessments g ON g.id=d.assessment_id WHERE g.period_month=? AND `+storescope.SQL(c, "g.store_id")+` AND g.status='final' AND (d.deduction_percentage>0 OR d.is_sanction=1) ORDER BY d.sort_order,d.id`, period+"-01")
 	if e != nil {
 		h.fail(c, e)
 		return

@@ -2,6 +2,7 @@ package hrdassessment
 
 import (
 	"fmt"
+	"mksiaga/internal/storescope"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -30,8 +31,8 @@ func (h *Handler) Report(c *gin.Context) {
  LEFT JOIN departments d ON d.id=a.department_id
  LEFT JOIN stores s ON s.id=a.store_id
  LEFT JOIN employee_profiles ep ON ep.employee_id=e.id
- LEFT JOIN hrd_monthly_assessments m ON m.employee_id=e.id AND m.period_month=?
- WHERE (e.status='active' AND j.code='staff') OR m.id IS NOT NULL
+ LEFT JOIN hrd_monthly_assessments m ON m.employee_id=e.id AND m.period_month=? AND `+storescope.SQL(c, "m.store_id")+`
+ WHERE (e.status='active' AND j.code='staff' AND `+storescope.SQL(c, "a.store_id")+`) OR m.id IS NOT NULL
  ORDER BY COALESCE(m.employee_name,e.name),e.id`, period+"-01")
 	if e != nil {
 		h.fail(c, e)
@@ -54,7 +55,7 @@ func (h *Handler) Report(c *gin.Context) {
 		h.fail(c, e)
 		return
 	}
-	details, e := h.db.QueryContext(c, `SELECT d.assessment_id,d.category_name,d.category_description,d.condition_text,d.deduction_percentage,d.is_sanction,d.notes FROM hrd_monthly_assessment_details d JOIN hrd_monthly_assessments m ON m.id=d.assessment_id WHERE m.period_month=? AND (d.deduction_percentage>0 OR d.is_sanction=1) ORDER BY d.sort_order,d.id`, period+"-01")
+	details, e := h.db.QueryContext(c, `SELECT d.assessment_id,d.category_name,d.category_description,d.condition_text,d.deduction_percentage,d.is_sanction,d.notes FROM hrd_monthly_assessment_details d JOIN hrd_monthly_assessments m ON m.id=d.assessment_id WHERE m.period_month=? AND `+storescope.SQL(c, "m.store_id")+` AND (d.deduction_percentage>0 OR d.is_sanction=1) ORDER BY d.sort_order,d.id`, period+"-01")
 	if e != nil {
 		h.fail(c, e)
 		return

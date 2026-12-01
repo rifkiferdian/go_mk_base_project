@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"mksiaga/internal/auth"
 	"mksiaga/internal/navigation"
+	"mksiaga/internal/storescope"
 	"net/url"
 	"strconv"
 	"strings"
@@ -97,7 +98,7 @@ func (h *Handler) categories(c *gin.Context) ([]Category, error) {
 	return out, nil
 }
 func (h *Handler) Index(c *gin.Context) {
-	where := ""
+	where := " WHERE " + storescope.SQL(c, "a.store_id")
 	args := []any{}
 	employeeFilter := ""
 	if raw := c.Query("employee_id"); raw != "" {
@@ -106,11 +107,11 @@ func (h *Handler) Index(c *gin.Context) {
 			h.fail(c, sql.ErrNoRows)
 			return
 		}
-		if e = h.db.QueryRowContext(c, "SELECT name FROM employees WHERE id=?", id).Scan(&employeeFilter); e != nil {
+		if e = h.db.QueryRowContext(c, "SELECT name FROM employees WHERE id=? AND EXISTS(SELECT 1 FROM employee_assignments es WHERE es.employee_id=employees.id AND es.ended_at IS NULL AND "+storescope.SQL(c, "es.store_id")+")", id).Scan(&employeeFilter); e != nil {
 			h.fail(c, e)
 			return
 		}
-		where = " WHERE a.employee_id=?"
+		where += " AND a.employee_id=?"
 		args = append(args, id)
 	}
 	rows, e := h.db.QueryContext(c, `SELECT a.id,a.employee_id,DATE_FORMAT(a.period_month,'%Y-%m'),a.employee_number,a.employee_name,a.position_name,a.department_name,a.store_name,a.employment_status,a.assessor_name,a.status,a.notes,(SELECT COUNT(*) FROM hrd_monthly_assessment_details d WHERE d.assessment_id=a.id AND (d.is_sanction=1 OR d.deduction_percentage>0)),(SELECT COUNT(*) FROM hrd_monthly_assessment_details d WHERE d.assessment_id=a.id AND d.is_sanction=1) FROM hrd_monthly_assessments a`+where+` ORDER BY a.period_month DESC,a.updated_at DESC,a.id DESC`, args...)
@@ -146,7 +147,7 @@ func (h *Handler) Index(c *gin.Context) {
 }
 func (h *Handler) load(c *gin.Context, id uint64) (Assessment, error) {
 	var a Assessment
-	e := h.db.QueryRowContext(c, `SELECT id,employee_id,DATE_FORMAT(period_month,'%Y-%m'),employee_number,employee_name,position_name,department_name,store_name,employment_status,assessor_name,status,notes FROM hrd_monthly_assessments WHERE id=?`, id).Scan(&a.ID, &a.EmployeeID, &a.Period, &a.Number, &a.Name, &a.Position, &a.Department, &a.Store, &a.EmploymentStatus, &a.Assessor, &a.Status, &a.Notes)
+	e := h.db.QueryRowContext(c, `SELECT id,employee_id,DATE_FORMAT(period_month,'%Y-%m'),employee_number,employee_name,position_name,department_name,store_name,employment_status,assessor_name,status,notes FROM hrd_monthly_assessments WHERE id=? AND `+storescope.SQL(c, "store_id"), id).Scan(&a.ID, &a.EmployeeID, &a.Period, &a.Number, &a.Name, &a.Position, &a.Department, &a.Store, &a.EmploymentStatus, &a.Assessor, &a.Status, &a.Notes)
 	if e != nil {
 		return a, e
 	}
@@ -249,7 +250,7 @@ func (h *Handler) Form(c *gin.Context) {
 			return
 		}
 	}
-	rows, e := h.db.QueryContext(c, "SELECT e.id,e.employee_number,e.name,p.name FROM employees e JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL JOIN positions p ON p.id=a.position_id JOIN job_levels j ON j.id=p.job_level_id WHERE e.status='active' AND j.code='staff' ORDER BY e.name")
+	rows, e := h.db.QueryContext(c, "SELECT e.id,e.employee_number,e.name,p.name FROM employees e JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL JOIN positions p ON p.id=a.position_id JOIN job_levels j ON j.id=p.job_level_id WHERE e.status='active' AND j.code='staff' AND "+storescope.SQL(c, "a.store_id")+" ORDER BY e.name")
 	if e != nil {
 		h.fail(c, e)
 		return
@@ -358,27 +359,28 @@ func (h *Handler) Save(c *gin.Context) {
 	defer tx.Rollback()
 	if id > 0 {
 		var oldStatus string
-		if e = tx.QueryRowContext(c, "SELECT status FROM hrd_monthly_assessments WHERE id=? FOR UPDATE", id).Scan(&oldStatus); e != nil {
+		if e = tx.QueryRowContext(c, "SELECT status FROM hrd_monthly_assessments WHERE id=? AND "+storescope.SQL(c, "store_id")+" FOR UPDATE", id).Scan(&oldStatus); e != nil {
 			h.fail(c, e)
 			return
 		}
 	}
+	var storeID uint64
 	var number, name, position, department, store, employment string
-	e = tx.QueryRowContext(c, `SELECT e.employee_number,e.name,COALESCE(p.name,''),COALESCE(d.name,''),COALESCE(s.name,''),COALESCE(ep.employment_status,'') FROM employees e LEFT JOIN employee_profiles ep ON ep.employee_id=e.id LEFT JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL LEFT JOIN positions p ON p.id=a.position_id LEFT JOIN departments d ON d.id=a.department_id LEFT JOIN stores s ON s.id=a.store_id JOIN job_levels j ON j.id=p.job_level_id AND j.code='staff' WHERE e.id=? AND e.status='active'`, eid).Scan(&number, &name, &position, &department, &store, &employment)
+	e = tx.QueryRowContext(c, `SELECT a.store_id,e.employee_number,e.name,COALESCE(p.name,''),COALESCE(d.name,''),COALESCE(s.name,''),COALESCE(ep.employment_status,'') FROM employees e LEFT JOIN employee_profiles ep ON ep.employee_id=e.id LEFT JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL LEFT JOIN positions p ON p.id=a.position_id LEFT JOIN departments d ON d.id=a.department_id LEFT JOIN stores s ON s.id=a.store_id JOIN job_levels j ON j.id=p.job_level_id AND j.code='staff' WHERE e.id=? AND e.status='active' AND `+storescope.SQL(c, "a.store_id"), eid).Scan(&storeID, &number, &name, &position, &department, &store, &employment)
 	if e != nil {
 		h.fail(c, e)
 		return
 	}
 	u, _ := auth.CurrentUser(c)
 	if id == 0 {
-		result, err := tx.ExecContext(c, `INSERT INTO hrd_monthly_assessments(employee_id,period_month,employee_number,employee_name,position_name,department_name,store_name,employment_status,assessor_user_id,assessor_name,status,notes,finalized_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,IF(?='final',CURRENT_TIMESTAMP(6),NULL))`, eid, period+"-01", number, name, position, department, store, employment, u.ID, u.Name, status, notes, status)
+		result, err := tx.ExecContext(c, `INSERT INTO hrd_monthly_assessments(store_id,employee_id,period_month,employee_number,employee_name,position_name,department_name,store_name,employment_status,assessor_user_id,assessor_name,status,notes,finalized_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,IF(?='final',CURRENT_TIMESTAMP(6),NULL))`, storeID, eid, period+"-01", number, name, position, department, store, employment, u.ID, u.Name, status, notes, status)
 		e = err
 		if e == nil {
 			v, _ := result.LastInsertId()
 			id = uint64(v)
 		}
 	} else {
-		_, e = tx.ExecContext(c, `UPDATE hrd_monthly_assessments SET employee_id=?,period_month=?,employee_number=?,employee_name=?,position_name=?,department_name=?,store_name=?,employment_status=?,assessor_user_id=?,assessor_name=?,status=?,notes=?,finalized_at=IF(?='final',CURRENT_TIMESTAMP(6),NULL) WHERE id=?`, eid, period+"-01", number, name, position, department, store, employment, u.ID, u.Name, status, notes, status, id)
+		_, e = tx.ExecContext(c, `UPDATE hrd_monthly_assessments SET store_id=?,employee_id=?,period_month=?,employee_number=?,employee_name=?,position_name=?,department_name=?,store_name=?,employment_status=?,assessor_user_id=?,assessor_name=?,status=?,notes=?,finalized_at=IF(?='final',CURRENT_TIMESTAMP(6),NULL) WHERE id=?`, storeID, eid, period+"-01", number, name, position, department, store, employment, u.ID, u.Name, status, notes, status, id)
 	}
 	if e != nil {
 		var me *mysql.MySQLError

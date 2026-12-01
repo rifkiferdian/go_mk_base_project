@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"mksiaga/internal/storescope"
 	"strings"
 )
 
@@ -17,7 +18,7 @@ func (r *Repository) Employees(ctx context.Context) ([]Employee, error) {
 	 (SELECT COUNT(*) FROM employee_assignments ah WHERE ah.employee_id=e.id),
 	 (SELECT COUNT(*) FROM employee_reporting_lines rl JOIN employee_assignments sa ON sa.id=rl.supervisor_assignment_id WHERE sa.employee_id=e.id AND rl.ended_at IS NULL)
 	 FROM employees e LEFT JOIN employee_profiles ep ON ep.employee_id=e.id LEFT JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL
-	 LEFT JOIN positions p ON p.id=a.position_id LEFT JOIN departments d ON d.id=a.department_id LEFT JOIN stores s ON s.id=a.store_id LEFT JOIN users u ON u.employee_id=e.id ORDER BY e.name`)
+	 LEFT JOIN positions p ON p.id=a.position_id LEFT JOIN departments d ON d.id=a.department_id LEFT JOIN stores s ON s.id=a.store_id LEFT JOIN users u ON u.employee_id=e.id WHERE `+storescope.EmployeeSQL(ctx, "e.id")+` ORDER BY e.name`)
 	if err != nil {
 		return nil, fmt.Errorf("list employees: %w", err)
 	}
@@ -34,7 +35,7 @@ func (r *Repository) Employees(ctx context.Context) ([]Employee, error) {
 }
 func (r *Repository) Employee(ctx context.Context, id uint64) (Employee, error) {
 	var x Employee
-	err := r.db.QueryRowContext(ctx, `SELECT e.id,e.employee_number,e.name,COALESCE(e.email,''),COALESCE(e.phone,''),e.status,COALESCE(ep.employment_status,''),COALESCE(a.id,0),COALESCE(a.position_id,0),COALESCE(a.department_id,0),COALESCE(a.store_id,0),COALESCE(p.name,''),COALESCE(d.name,''),COALESCE(s.name,''),COALESCE(DATE_FORMAT(a.started_at,'%Y-%m-%d'),''),COALESCE(DATE_FORMAT(a.ended_at,'%Y-%m-%d'),''),COALESCE(DATE_FORMAT(ep.employment_ended_at,'%Y-%m-%d'),''),COALESCE(ep.birth_place,''),COALESCE(DATE_FORMAT(ep.birth_date,'%Y-%m-%d'),''),COALESCE(ep.gender,''),COALESCE(ep.address,''),COALESCE(DATE_FORMAT(ep.joined_date,'%Y-%m-%d'),''),COALESCE(ep.emergency_contact_name,''),COALESCE(ep.emergency_contact_phone,''),COALESCE(ep.emergency_contact_relationship,''),ep.employee_id IS NOT NULL,a.id IS NOT NULL,u.id IS NOT NULL,(SELECT COUNT(*) FROM employee_assignments ah WHERE ah.employee_id=e.id),(SELECT COUNT(*) FROM employee_reporting_lines rl JOIN employee_assignments sa ON sa.id=rl.supervisor_assignment_id WHERE sa.employee_id=e.id AND rl.ended_at IS NULL) FROM employees e LEFT JOIN employee_profiles ep ON ep.employee_id=e.id LEFT JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL LEFT JOIN positions p ON p.id=a.position_id LEFT JOIN departments d ON d.id=a.department_id LEFT JOIN stores s ON s.id=a.store_id LEFT JOIN users u ON u.employee_id=e.id WHERE e.id=?`, id).Scan(&x.ID, &x.EmployeeNumber, &x.Name, &x.Email, &x.Phone, &x.Status, &x.EmploymentStatus, &x.CurrentAssignmentID, &x.PositionID, &x.DepartmentID, &x.StoreID, &x.PositionName, &x.DepartmentName, &x.StoreName, &x.AssignmentStartedAt, &x.AssignmentEndedAt, &x.EmploymentEndedAt, &x.BirthPlace, &x.BirthDate, &x.Gender, &x.Address, &x.JoinedDate, &x.EmergencyContactName, &x.EmergencyContactPhone, &x.EmergencyContactRelationship, &x.HasProfile, &x.HasCurrentAssignment, &x.HasUser, &x.AssignmentCount, &x.SubordinateCount)
+	err := r.db.QueryRowContext(ctx, `SELECT e.id,e.employee_number,e.name,COALESCE(e.email,''),COALESCE(e.phone,''),e.status,COALESCE(ep.employment_status,''),COALESCE(a.id,0),COALESCE(a.position_id,0),COALESCE(a.department_id,0),COALESCE(a.store_id,0),COALESCE(p.name,''),COALESCE(d.name,''),COALESCE(s.name,''),COALESCE(DATE_FORMAT(a.started_at,'%Y-%m-%d'),''),COALESCE(DATE_FORMAT(a.ended_at,'%Y-%m-%d'),''),COALESCE(DATE_FORMAT(ep.employment_ended_at,'%Y-%m-%d'),''),COALESCE(ep.birth_place,''),COALESCE(DATE_FORMAT(ep.birth_date,'%Y-%m-%d'),''),COALESCE(ep.gender,''),COALESCE(ep.address,''),COALESCE(DATE_FORMAT(ep.joined_date,'%Y-%m-%d'),''),COALESCE(ep.emergency_contact_name,''),COALESCE(ep.emergency_contact_phone,''),COALESCE(ep.emergency_contact_relationship,''),ep.employee_id IS NOT NULL,a.id IS NOT NULL,u.id IS NOT NULL,(SELECT COUNT(*) FROM employee_assignments ah WHERE ah.employee_id=e.id),(SELECT COUNT(*) FROM employee_reporting_lines rl JOIN employee_assignments sa ON sa.id=rl.supervisor_assignment_id WHERE sa.employee_id=e.id AND rl.ended_at IS NULL) FROM employees e LEFT JOIN employee_profiles ep ON ep.employee_id=e.id LEFT JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL LEFT JOIN positions p ON p.id=a.position_id LEFT JOIN departments d ON d.id=a.department_id LEFT JOIN stores s ON s.id=a.store_id LEFT JOIN users u ON u.employee_id=e.id WHERE e.id=? AND `+storescope.EmployeeSQL(ctx, "e.id"), id).Scan(&x.ID, &x.EmployeeNumber, &x.Name, &x.Email, &x.Phone, &x.Status, &x.EmploymentStatus, &x.CurrentAssignmentID, &x.PositionID, &x.DepartmentID, &x.StoreID, &x.PositionName, &x.DepartmentName, &x.StoreName, &x.AssignmentStartedAt, &x.AssignmentEndedAt, &x.EmploymentEndedAt, &x.BirthPlace, &x.BirthDate, &x.Gender, &x.Address, &x.JoinedDate, &x.EmergencyContactName, &x.EmergencyContactPhone, &x.EmergencyContactRelationship, &x.HasProfile, &x.HasCurrentAssignment, &x.HasUser, &x.AssignmentCount, &x.SubordinateCount)
 	return x, err
 }
 func (r *Repository) CreateEmployee(ctx context.Context, x EmployeeInput) error {
@@ -99,7 +100,7 @@ func (r *Repository) DeleteEmployee(ctx context.Context, id uint64) error {
 }
 
 func (r *Repository) Profiles(ctx context.Context) ([]Profile, error) {
-	rows, e := r.db.QueryContext(ctx, `SELECT ep.employee_id,e.employee_number,e.name,COALESCE(ep.birth_place,''),COALESCE(DATE_FORMAT(ep.birth_date,'%Y-%m-%d'),''),COALESCE(ep.gender,''),COALESCE(ep.address,''),COALESCE(DATE_FORMAT(ep.joined_date,'%Y-%m-%d'),''),COALESCE(DATE_FORMAT(ep.employment_ended_at,'%Y-%m-%d'),''),ep.employment_status,COALESCE(ep.photo_path,''),COALESCE(ep.emergency_contact_name,''),COALESCE(ep.emergency_contact_phone,''),COALESCE(ep.emergency_contact_relationship,'') FROM employee_profiles ep JOIN employees e ON e.id=ep.employee_id ORDER BY e.name`)
+	rows, e := r.db.QueryContext(ctx, `SELECT ep.employee_id,e.employee_number,e.name,COALESCE(ep.birth_place,''),COALESCE(DATE_FORMAT(ep.birth_date,'%Y-%m-%d'),''),COALESCE(ep.gender,''),COALESCE(ep.address,''),COALESCE(DATE_FORMAT(ep.joined_date,'%Y-%m-%d'),''),COALESCE(DATE_FORMAT(ep.employment_ended_at,'%Y-%m-%d'),''),ep.employment_status,COALESCE(ep.photo_path,''),COALESCE(ep.emergency_contact_name,''),COALESCE(ep.emergency_contact_phone,''),COALESCE(ep.emergency_contact_relationship,'') FROM employee_profiles ep JOIN employees e ON e.id=ep.employee_id WHERE `+storescope.EmployeeSQL(ctx, "e.id")+` ORDER BY e.name`)
 	if e != nil {
 		return nil, e
 	}
@@ -116,7 +117,7 @@ func (r *Repository) Profiles(ctx context.Context) ([]Profile, error) {
 }
 func (r *Repository) Profile(ctx context.Context, id uint64) (Profile, error) {
 	var x Profile
-	e := r.db.QueryRowContext(ctx, `SELECT ep.employee_id,e.employee_number,e.name,COALESCE(ep.birth_place,''),COALESCE(DATE_FORMAT(ep.birth_date,'%Y-%m-%d'),''),COALESCE(ep.gender,''),COALESCE(ep.address,''),COALESCE(DATE_FORMAT(ep.joined_date,'%Y-%m-%d'),''),COALESCE(DATE_FORMAT(ep.employment_ended_at,'%Y-%m-%d'),''),ep.employment_status,COALESCE(ep.photo_path,''),COALESCE(ep.emergency_contact_name,''),COALESCE(ep.emergency_contact_phone,''),COALESCE(ep.emergency_contact_relationship,'') FROM employee_profiles ep JOIN employees e ON e.id=ep.employee_id WHERE ep.employee_id=?`, id).Scan(&x.EmployeeID, &x.EmployeeNumber, &x.EmployeeName, &x.BirthPlace, &x.BirthDate, &x.Gender, &x.Address, &x.JoinedDate, &x.EmploymentEndedAt, &x.EmploymentStatus, &x.PhotoPath, &x.EmergencyContactName, &x.EmergencyContactPhone, &x.EmergencyContactRelationship)
+	e := r.db.QueryRowContext(ctx, `SELECT ep.employee_id,e.employee_number,e.name,COALESCE(ep.birth_place,''),COALESCE(DATE_FORMAT(ep.birth_date,'%Y-%m-%d'),''),COALESCE(ep.gender,''),COALESCE(ep.address,''),COALESCE(DATE_FORMAT(ep.joined_date,'%Y-%m-%d'),''),COALESCE(DATE_FORMAT(ep.employment_ended_at,'%Y-%m-%d'),''),ep.employment_status,COALESCE(ep.photo_path,''),COALESCE(ep.emergency_contact_name,''),COALESCE(ep.emergency_contact_phone,''),COALESCE(ep.emergency_contact_relationship,'') FROM employee_profiles ep JOIN employees e ON e.id=ep.employee_id WHERE ep.employee_id=? AND `+storescope.EmployeeSQL(ctx, "ep.employee_id"), id).Scan(&x.EmployeeID, &x.EmployeeNumber, &x.EmployeeName, &x.BirthPlace, &x.BirthDate, &x.Gender, &x.Address, &x.JoinedDate, &x.EmploymentEndedAt, &x.EmploymentStatus, &x.PhotoPath, &x.EmergencyContactName, &x.EmergencyContactPhone, &x.EmergencyContactRelationship)
 	return x, e
 }
 func (r *Repository) CreateProfile(ctx context.Context, x ProfileInput) error {
@@ -133,7 +134,7 @@ func (r *Repository) DeleteProfile(ctx context.Context, id uint64) error {
 }
 
 func (r *Repository) Assignments(ctx context.Context) ([]Assignment, error) {
-	rows, e := r.db.QueryContext(ctx, `SELECT a.id,a.employee_id,a.position_id,a.department_id,a.store_id,e.employee_number,e.name,p.name,l.name,d.name,s.name,DATE_FORMAT(a.started_at,'%Y-%m-%d'),COALESCE(DATE_FORMAT(a.ended_at,'%Y-%m-%d'),''),a.ended_at IS NULL FROM employee_assignments a JOIN employees e ON e.id=a.employee_id JOIN positions p ON p.id=a.position_id JOIN job_levels l ON l.id=p.job_level_id JOIN departments d ON d.id=a.department_id JOIN stores s ON s.id=a.store_id ORDER BY a.started_at DESC,e.name`)
+	rows, e := r.db.QueryContext(ctx, `SELECT a.id,a.employee_id,a.position_id,a.department_id,a.store_id,e.employee_number,e.name,p.name,l.name,d.name,s.name,DATE_FORMAT(a.started_at,'%Y-%m-%d'),COALESCE(DATE_FORMAT(a.ended_at,'%Y-%m-%d'),''),a.ended_at IS NULL FROM employee_assignments a JOIN employees e ON e.id=a.employee_id JOIN positions p ON p.id=a.position_id JOIN job_levels l ON l.id=p.job_level_id JOIN departments d ON d.id=a.department_id JOIN stores s ON s.id=a.store_id WHERE `+storescope.SQL(ctx, "a.store_id")+` ORDER BY a.started_at DESC,e.name`)
 	if e != nil {
 		return nil, e
 	}
@@ -150,7 +151,7 @@ func (r *Repository) Assignments(ctx context.Context) ([]Assignment, error) {
 }
 func (r *Repository) Assignment(ctx context.Context, id uint64) (Assignment, error) {
 	var x Assignment
-	e := r.db.QueryRowContext(ctx, `SELECT a.id,a.employee_id,a.position_id,a.department_id,a.store_id,e.employee_number,e.name,p.name,l.name,d.name,s.name,DATE_FORMAT(a.started_at,'%Y-%m-%d'),COALESCE(DATE_FORMAT(a.ended_at,'%Y-%m-%d'),''),a.ended_at IS NULL FROM employee_assignments a JOIN employees e ON e.id=a.employee_id JOIN positions p ON p.id=a.position_id JOIN job_levels l ON l.id=p.job_level_id JOIN departments d ON d.id=a.department_id JOIN stores s ON s.id=a.store_id WHERE a.id=?`, id).Scan(&x.ID, &x.EmployeeID, &x.PositionID, &x.DepartmentID, &x.StoreID, &x.EmployeeNumber, &x.EmployeeName, &x.PositionName, &x.JobLevelName, &x.DepartmentName, &x.StoreName, &x.StartedAt, &x.EndedAt, &x.Current)
+	e := r.db.QueryRowContext(ctx, `SELECT a.id,a.employee_id,a.position_id,a.department_id,a.store_id,e.employee_number,e.name,p.name,l.name,d.name,s.name,DATE_FORMAT(a.started_at,'%Y-%m-%d'),COALESCE(DATE_FORMAT(a.ended_at,'%Y-%m-%d'),''),a.ended_at IS NULL FROM employee_assignments a JOIN employees e ON e.id=a.employee_id JOIN positions p ON p.id=a.position_id JOIN job_levels l ON l.id=p.job_level_id JOIN departments d ON d.id=a.department_id JOIN stores s ON s.id=a.store_id WHERE a.id=? AND `+storescope.SQL(ctx, "a.store_id"), id).Scan(&x.ID, &x.EmployeeID, &x.PositionID, &x.DepartmentID, &x.StoreID, &x.EmployeeNumber, &x.EmployeeName, &x.PositionName, &x.JobLevelName, &x.DepartmentName, &x.StoreName, &x.StartedAt, &x.EndedAt, &x.Current)
 	return x, e
 }
 func (r *Repository) CreateAssignment(ctx context.Context, x AssignmentInput) error {
@@ -188,7 +189,7 @@ func (r *Repository) DeleteAssignment(ctx context.Context, id uint64) error {
 }
 
 func (r *Repository) ReportingLines(ctx context.Context) ([]ReportingLine, error) {
-	rows, e := r.db.QueryContext(ctx, `SELECT rl.id,rl.employee_assignment_id,rl.supervisor_assignment_id,e.employee_number,e.name,p.name,d.name,s.name,se.employee_number,se.name,sp.name,DATE_FORMAT(rl.started_at,'%Y-%m-%d'),COALESCE(DATE_FORMAT(rl.ended_at,'%Y-%m-%d'),''),rl.ended_at IS NULL FROM employee_reporting_lines rl JOIN employee_assignments a ON a.id=rl.employee_assignment_id JOIN employees e ON e.id=a.employee_id JOIN positions p ON p.id=a.position_id JOIN departments d ON d.id=a.department_id JOIN stores s ON s.id=a.store_id JOIN employee_assignments sa ON sa.id=rl.supervisor_assignment_id JOIN employees se ON se.id=sa.employee_id JOIN positions sp ON sp.id=sa.position_id ORDER BY rl.started_at DESC,e.name`)
+	rows, e := r.db.QueryContext(ctx, `SELECT rl.id,rl.employee_assignment_id,rl.supervisor_assignment_id,e.employee_number,e.name,p.name,d.name,s.name,se.employee_number,se.name,sp.name,DATE_FORMAT(rl.started_at,'%Y-%m-%d'),COALESCE(DATE_FORMAT(rl.ended_at,'%Y-%m-%d'),''),rl.ended_at IS NULL FROM employee_reporting_lines rl JOIN employee_assignments a ON a.id=rl.employee_assignment_id JOIN employees e ON e.id=a.employee_id JOIN positions p ON p.id=a.position_id JOIN departments d ON d.id=a.department_id JOIN stores s ON s.id=a.store_id JOIN employee_assignments sa ON sa.id=rl.supervisor_assignment_id JOIN employees se ON se.id=sa.employee_id JOIN positions sp ON sp.id=sa.position_id WHERE `+storescope.SQL(ctx, "a.store_id")+` AND `+storescope.SQL(ctx, "sa.store_id")+` ORDER BY rl.started_at DESC,e.name`)
 	if e != nil {
 		return nil, e
 	}
@@ -205,7 +206,7 @@ func (r *Repository) ReportingLines(ctx context.Context) ([]ReportingLine, error
 }
 func (r *Repository) ReportingLine(ctx context.Context, id uint64) (ReportingLine, error) {
 	var x ReportingLine
-	e := r.db.QueryRowContext(ctx, `SELECT rl.id,rl.employee_assignment_id,rl.supervisor_assignment_id,e.employee_number,e.name,p.name,d.name,s.name,se.employee_number,se.name,sp.name,DATE_FORMAT(rl.started_at,'%Y-%m-%d'),COALESCE(DATE_FORMAT(rl.ended_at,'%Y-%m-%d'),''),rl.ended_at IS NULL FROM employee_reporting_lines rl JOIN employee_assignments a ON a.id=rl.employee_assignment_id JOIN employees e ON e.id=a.employee_id JOIN positions p ON p.id=a.position_id JOIN departments d ON d.id=a.department_id JOIN stores s ON s.id=a.store_id JOIN employee_assignments sa ON sa.id=rl.supervisor_assignment_id JOIN employees se ON se.id=sa.employee_id JOIN positions sp ON sp.id=sa.position_id WHERE rl.id=?`, id).Scan(&x.ID, &x.EmployeeAssignmentID, &x.SupervisorAssignmentID, &x.EmployeeNumber, &x.EmployeeName, &x.EmployeePosition, &x.EmployeeDepartment, &x.EmployeeStore, &x.SupervisorNumber, &x.SupervisorName, &x.SupervisorPosition, &x.StartedAt, &x.EndedAt, &x.Current)
+	e := r.db.QueryRowContext(ctx, `SELECT rl.id,rl.employee_assignment_id,rl.supervisor_assignment_id,e.employee_number,e.name,p.name,d.name,s.name,se.employee_number,se.name,sp.name,DATE_FORMAT(rl.started_at,'%Y-%m-%d'),COALESCE(DATE_FORMAT(rl.ended_at,'%Y-%m-%d'),''),rl.ended_at IS NULL FROM employee_reporting_lines rl JOIN employee_assignments a ON a.id=rl.employee_assignment_id JOIN employees e ON e.id=a.employee_id JOIN positions p ON p.id=a.position_id JOIN departments d ON d.id=a.department_id JOIN stores s ON s.id=a.store_id JOIN employee_assignments sa ON sa.id=rl.supervisor_assignment_id JOIN employees se ON se.id=sa.employee_id JOIN positions sp ON sp.id=sa.position_id WHERE rl.id=? AND `+storescope.SQL(ctx, "a.store_id")+` AND `+storescope.SQL(ctx, "sa.store_id"), id).Scan(&x.ID, &x.EmployeeAssignmentID, &x.SupervisorAssignmentID, &x.EmployeeNumber, &x.EmployeeName, &x.EmployeePosition, &x.EmployeeDepartment, &x.EmployeeStore, &x.SupervisorNumber, &x.SupervisorName, &x.SupervisorPosition, &x.StartedAt, &x.EndedAt, &x.Current)
 	return x, e
 }
 func (r *Repository) CreateReportingLine(ctx context.Context, x ReportingLineInput) error {

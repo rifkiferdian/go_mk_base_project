@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"github.com/gin-gonic/gin"
 	_ "github.com/go-sql-driver/mysql"
+	"mksiaga/internal/storescope"
 	"mksiaga/internal/view"
 	"net/http/httptest"
 	"os"
@@ -65,21 +66,22 @@ func TestDatabaseReadOnly(t *testing.T) {
 	}
 	defer db.Close()
 	h := NewHandler("", db, nil)
-	employees, e := h.employees(context.Background(), 0, true)
+	employees, e := h.employees(storescope.With(context.Background(), storescope.Scope{All: true}), 0, true)
 	if e != nil {
 		t.Fatal(e)
 	}
 	if len(employees) > 0 {
 		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Set(storescope.Key, storescope.Scope{All: true})
 		c.Request = httptest.NewRequest("GET", "/reports/employees/1?tab=general", nil)
 		if e = h.generalReport(c, employees[0].ID, gin.H{}); e != nil {
 			t.Fatal(e)
 		}
-		if _, e = h.assessments(context.Background(), employees[0].ID, 0, true); e != nil {
+		if _, e = h.assessments(storescope.With(context.Background(), storescope.Scope{All: true}), employees[0].ID, 0, true); e != nil {
 			t.Fatal(e)
 		}
 	}
-	denied, e := h.employees(context.Background(), 0, false)
+	denied, e := h.employees(storescope.With(context.Background(), storescope.Scope{All: true}), 0, false)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -100,10 +102,10 @@ func TestDatabaseReadOnly(t *testing.T) {
 	}
 	rows.Close()
 	for _, id := range ids {
-		if _, e = h.assessments(context.Background(), id, 0, true); e != nil {
+		if _, e = h.assessments(storescope.With(context.Background(), storescope.Scope{All: true}), id, 0, true); e != nil {
 			t.Fatal(e)
 		}
-		denied, e := h.assessments(context.Background(), id, 0, false)
+		denied, e := h.assessments(storescope.With(context.Background(), storescope.Scope{All: true}), id, 0, false)
 		if e != nil {
 			t.Fatal(e)
 		}

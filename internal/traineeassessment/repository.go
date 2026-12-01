@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"mksiaga/internal/storescope"
 	"strings"
 )
 
@@ -31,7 +32,7 @@ func (r *Repository) ResultCategories(ctx context.Context) ([]ResultCategory, er
 func (r *Repository) Assessments(ctx context.Context, userID uint64, all bool, filter ListFilter) ([]Assessment, error) {
 	q := `SELECT a.id,a.trainee_employee_id,a.employee_number,a.employee_name,COALESCE(a.trainee_position_name,''),a.department_name,a.store_name,a.training_month,DATE_FORMAT(a.assessment_date,'%Y-%m-%d'),COALESCE(a.notes,''),a.status,a.assessor_name,COALESCE(a.assessor_position_name,''),COALESCE(v.total_score,0),COALESCE(v.total_weight,0),COALESCE(v.average_score,0),COALESCE(v.rating,''),COALESCE(v.scored_count,0),COALESCE(v.criterion_count,0) FROM trainee_assessments a LEFT JOIN trainee_assessment_results v ON v.assessment_id=a.id`
 	args := []any{}
-	conditions := []string{}
+	conditions := []string{storescope.SQL(ctx, "a.store_id")}
 	if !all {
 		q += ` JOIN users au ON au.id=? JOIN employee_assignments aa ON aa.employee_id=au.employee_id JOIN employee_reporting_lines rl ON rl.supervisor_assignment_id=aa.id AND rl.employee_assignment_id=a.trainee_assignment_id`
 		args = append(args, userID)
@@ -72,6 +73,12 @@ func (r *Repository) AssessmentYears(ctx context.Context, userID uint64, all boo
 		q += ` JOIN users au ON au.id=? JOIN employee_assignments aa ON aa.employee_id=au.employee_id JOIN employee_reporting_lines rl ON rl.supervisor_assignment_id=aa.id AND rl.employee_assignment_id=a.trainee_assignment_id WHERE rl.started_at<=a.assessment_date AND (rl.ended_at IS NULL OR rl.ended_at>=a.assessment_date)`
 		args = append(args, userID)
 	}
+	if all {
+		q += " WHERE "
+	} else {
+		q += " AND "
+	}
+	q += storescope.SQL(ctx, "a.store_id")
 	q += ` ORDER BY YEAR(a.assessment_date) DESC`
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
@@ -95,7 +102,7 @@ func (r *Repository) Trainees(ctx context.Context, userID uint64, all bool) ([]T
 		q += ` JOIN users au ON au.id=? JOIN employee_assignments sa ON sa.employee_id=au.employee_id AND sa.ended_at IS NULL JOIN employee_reporting_lines rl ON rl.employee_assignment_id=a.id AND rl.supervisor_assignment_id=sa.id AND rl.ended_at IS NULL`
 		args = append(args, userID)
 	}
-	q += ` WHERE e.status='active' ORDER BY e.name`
+	q += ` WHERE e.status='active' AND ` + storescope.SQL(ctx, "a.store_id") + ` ORDER BY e.name`
 	rows, e := r.db.QueryContext(ctx, q, args...)
 	if e != nil {
 		return nil, e
@@ -167,7 +174,7 @@ func (r *Repository) Assessment(ctx context.Context, id, userID uint64, all bool
 	return Assessment{}, sql.ErrNoRows
 }
 func (r *Repository) DetailScores(ctx context.Context, id uint64) (map[uint64]int, error) {
-	rows, e := r.db.QueryContext(ctx, `SELECT criterion_id,COALESCE(score,0) FROM trainee_assessment_details WHERE assessment_id=?`, id)
+	rows, e := r.db.QueryContext(ctx, `SELECT criterion_id,COALESCE(score,0) FROM trainee_assessment_details WHERE assessment_id=? AND EXISTS(SELECT 1 FROM trainee_assessments st WHERE st.id=assessment_id AND `+storescope.SQL(ctx, "st.store_id")+`)`, id)
 	if e != nil {
 		return nil, e
 	}
@@ -184,7 +191,7 @@ func (r *Repository) DetailScores(ctx context.Context, id uint64) (map[uint64]in
 	return out, rows.Err()
 }
 func (r *Repository) AssessmentDetails(ctx context.Context, id uint64) ([]AssessmentDetail, error) {
-	rows, e := r.db.QueryContext(ctx, `SELECT aspect_name,criterion_description,weight,COALESCE(score,0) FROM trainee_assessment_details WHERE assessment_id=? ORDER BY criterion_id`, id)
+	rows, e := r.db.QueryContext(ctx, `SELECT aspect_name,criterion_description,weight,COALESCE(score,0) FROM trainee_assessment_details WHERE assessment_id=? AND EXISTS(SELECT 1 FROM trainee_assessments st WHERE st.id=assessment_id AND `+storescope.SQL(ctx, "st.store_id")+`) ORDER BY criterion_id`, id)
 	if e != nil {
 		return nil, e
 	}
@@ -230,7 +237,7 @@ func (r *Repository) save(ctx context.Context, id, userID uint64, assessorName s
 	// Lock the header before updating so a concurrent request cannot rewrite a final.
 	if id != 0 {
 		var status string
-		if e = tx.QueryRowContext(ctx, `SELECT status FROM trainee_assessments WHERE id=? FOR UPDATE`, id).Scan(&status); e != nil {
+		if e = tx.QueryRowContext(ctx, `SELECT status FROM trainee_assessments WHERE id=? AND `+storescope.SQL(ctx, "store_id")+` FOR UPDATE`, id).Scan(&status); e != nil {
 			return 0, e
 		}
 		if status == "final" {
@@ -264,7 +271,7 @@ func (r *Repository) save(ctx context.Context, id, userID uint64, assessorName s
 				return 0, sql.ErrNoRows
 			}
 		}
-		if _, e = tx.ExecContext(ctx, `DELETE FROM trainee_assessment_details WHERE assessment_id=?`, id); e != nil {
+		if _, e = tx.ExecContext(ctx, `DELETE FROM trainee_assessment_details WHERE assessment_id=? AND EXISTS(SELECT 1 FROM trainee_assessments st WHERE st.id=assessment_id AND `+storescope.SQL(ctx, "st.store_id")+`)`, id); e != nil {
 			return 0, e
 		}
 	}

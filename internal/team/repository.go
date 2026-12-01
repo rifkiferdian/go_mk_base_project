@@ -3,6 +3,7 @@ package team
 import (
 	"context"
 	"database/sql"
+	"mksiaga/internal/storescope"
 )
 
 type Repository struct{ db *sql.DB }
@@ -15,7 +16,7 @@ func (r *Repository) Members(ctx context.Context, userID uint64, all bool) ([]Me
 		q += ` JOIN users u ON u.id=? JOIN employee_assignments sa ON sa.employee_id=u.employee_id AND sa.ended_at IS NULL JOIN employee_reporting_lines rl ON rl.employee_assignment_id=a.id AND rl.supervisor_assignment_id=sa.id AND rl.ended_at IS NULL`
 		args = append(args, userID)
 	}
-	q += ` WHERE e.status='active' ORDER BY e.name`
+	q += ` WHERE e.status='active' AND ` + storescope.SQL(ctx, "a.store_id") + ` ORDER BY e.name`
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err

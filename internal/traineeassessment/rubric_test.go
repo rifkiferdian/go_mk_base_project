@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"mksiaga/internal/storescope"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -75,7 +76,7 @@ func TestRubricDatabaseIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	ctx := context.Background()
+	ctx := storescope.With(context.Background(), storescope.Scope{All: true})
 	repo := NewRepository(db)
 	service := NewService(repo)
 	var gudang, kasir uint64

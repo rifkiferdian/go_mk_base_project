@@ -3,6 +3,8 @@ package employeereport
 import (
 	"database/sql"
 	"fmt"
+	"mksiaga/internal/auth"
+	"mksiaga/internal/storescope"
 	"strconv"
 	"time"
 
@@ -32,6 +34,16 @@ func (m GeneralMonth) ShortLabel() string {
 }
 
 func (h *Handler) generalReport(c *gin.Context, id uint64, data gin.H) error {
+	permissionScope := storescope.Scope{All: storescope.All(c)}
+	if !permissionScope.All {
+		u, _ := auth.CurrentUser(c)
+		var err error
+		permissionScope, err = auth.PermissionStoreScope(c, h.db, u.ID, "hrd_assessments.view")
+		if err != nil {
+			return err
+		}
+	}
+	generalContext := storescope.With(c, permissionScope)
 	now := time.Now().In(time.FixedZone("WIB", 25200))
 	year := now.Year()
 	if raw := c.Query("year"); raw != "" {
@@ -42,7 +54,7 @@ func (h *Handler) generalReport(c *gin.Context, id uint64, data gin.H) error {
 	}
 	start := fmt.Sprintf("%04d-01-01", year)
 	end := fmt.Sprintf("%04d-01-01", year+1)
-	rows, e := h.db.QueryContext(c, `SELECT a.id,DATE_FORMAT(a.period_month,'%Y-%m'),a.status,a.assessor_name,a.notes,d.category_name,d.condition_text,d.notes,d.deduction_percentage,d.is_sanction FROM hrd_monthly_assessments a LEFT JOIN hrd_monthly_assessment_details d ON d.assessment_id=a.id WHERE a.employee_id=? AND a.period_month>=? AND a.period_month<? ORDER BY a.period_month,d.sort_order,d.id`, id, start, end)
+	rows, e := h.db.QueryContext(c, `SELECT a.id,DATE_FORMAT(a.period_month,'%Y-%m'),a.status,a.assessor_name,a.notes,d.category_name,d.condition_text,d.notes,d.deduction_percentage,d.is_sanction FROM hrd_monthly_assessments a LEFT JOIN hrd_monthly_assessment_details d ON d.assessment_id=a.id WHERE a.employee_id=? AND a.period_month>=? AND a.period_month<? AND `+storescope.SQL(c, "a.store_id")+` AND `+storescope.SQL(generalContext, "a.store_id")+` ORDER BY a.period_month,d.sort_order,d.id`, id, start, end)
 	if e != nil {
 		return e
 	}
@@ -92,7 +104,7 @@ func (h *Handler) generalReport(c *gin.Context, id uint64, data gin.H) error {
 		m.Label = fmt.Sprintf("%s %d", labels[i-1], year)
 		months = append(months, m)
 	}
-	yr, e := h.db.QueryContext(c, `SELECT DISTINCT YEAR(period_month) FROM hrd_monthly_assessments WHERE employee_id=? AND YEAR(period_month)<=? ORDER BY YEAR(period_month) DESC`, id, now.Year())
+	yr, e := h.db.QueryContext(c, `SELECT DISTINCT YEAR(period_month) FROM hrd_monthly_assessments WHERE employee_id=? AND YEAR(period_month)<=? AND `+storescope.SQL(c, "store_id")+` AND `+storescope.SQL(generalContext, "store_id")+` ORDER BY YEAR(period_month) DESC`, id, now.Year())
 	if e != nil {
 		return e
 	}

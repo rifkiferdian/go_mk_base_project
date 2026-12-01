@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	_ "github.com/go-sql-driver/mysql"
 	"mksiaga/internal/assessmentreport"
+	"mksiaga/internal/storescope"
 	"mksiaga/internal/view"
 	"net/http/httptest"
 	"os"
@@ -36,7 +37,7 @@ func TestOverviewReadOnly(t *testing.T) {
 	}
 	defer db.Close()
 	for _, admin := range []bool{true, false} {
-		overview, e := loadOverview(context.Background(), db, 0, admin)
+		overview, e := loadOverview(storescope.With(context.Background(), storescope.Scope{All: true}), db, 0, admin)
 		if e != nil {
 			t.Fatal(e)
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"mksiaga/internal/storescope"
 	"time"
 )
 
@@ -17,6 +18,12 @@ func (r *Repository) Requests(ctx context.Context, userID uint64, all bool) ([]R
 		q += ` WHERE q.requested_by_user_id=?`
 		args = append(args, userID)
 	}
+	if all {
+		q += " WHERE "
+	} else {
+		q += " AND "
+	}
+	q += storescope.SQL(ctx, "ca.store_id") + " AND " + storescope.SQL(ctx, "q.requested_store_id")
 	q += ` ORDER BY q.status='pending' DESC,q.created_at DESC`
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
@@ -40,14 +47,14 @@ func (r *Repository) Employees(ctx context.Context, userID uint64, all bool) ([]
 		q += ` JOIN users u ON u.id=? JOIN employee_assignments sa ON sa.employee_id=u.employee_id AND sa.ended_at IS NULL JOIN employee_reporting_lines rl ON rl.employee_assignment_id=a.id AND rl.supervisor_assignment_id=sa.id AND rl.ended_at IS NULL`
 		args = append(args, userID)
 	}
-	q += ` WHERE e.status='active' ORDER BY e.name`
+	q += ` WHERE e.status='active' AND ` + storescope.SQL(ctx, "a.store_id") + ` ORDER BY e.name`
 	return r.options(ctx, q, args...)
 }
 func (r *Repository) Positions(ctx context.Context) ([]Option, error) {
 	return r.options(ctx, `SELECT p.id,CONCAT(p.name,' — ',d.name),p.department_id FROM positions p JOIN departments d ON d.id=p.department_id ORDER BY p.name`)
 }
 func (r *Repository) Stores(ctx context.Context) ([]Option, error) {
-	return r.options(ctx, `SELECT id,name,0 FROM stores WHERE status='active' AND deleted_at IS NULL ORDER BY name`)
+	return r.options(ctx, `SELECT id,name,0 FROM stores WHERE status='active' AND deleted_at IS NULL AND `+storescope.SQL(ctx, "id")+` ORDER BY name`)
 }
 func (r *Repository) options(ctx context.Context, q string, args ...any) ([]Option, error) {
 	rows, err := r.db.QueryContext(ctx, q, args...)
@@ -66,6 +73,9 @@ func (r *Repository) options(ctx context.Context, q string, args ...any) ([]Opti
 	return out, rows.Err()
 }
 func (r *Repository) Create(ctx context.Context, userID uint64, x Input, all bool) error {
+	if !storescope.Allows(ctx, x.StoreID) {
+		return sql.ErrNoRows
+	}
 	var assignmentID uint64
 	q := `SELECT a.id FROM employee_assignments a WHERE a.employee_id=? AND a.ended_at IS NULL`
 	args := []any{x.EmployeeID}
@@ -73,6 +83,7 @@ func (r *Repository) Create(ctx context.Context, userID uint64, x Input, all boo
 		q += ` AND EXISTS(SELECT 1 FROM users u JOIN employee_assignments sa ON sa.employee_id=u.employee_id AND sa.ended_at IS NULL JOIN employee_reporting_lines rl ON rl.supervisor_assignment_id=sa.id AND rl.employee_assignment_id=a.id AND rl.ended_at IS NULL WHERE u.id=?)`
 		args = append(args, userID)
 	}
+	q += " AND " + storescope.SQL(ctx, "a.store_id")
 	if err := r.db.QueryRowContext(ctx, q, args...).Scan(&assignmentID); err != nil {
 		return err
 	}
@@ -88,7 +99,7 @@ func (r *Repository) Decide(ctx context.Context, id, userID uint64, approve bool
 	var employeeID, oldAssignment, positionID, storeID, departmentID uint64
 	var effective time.Time
 	var status string
-	err = tx.QueryRowContext(ctx, `SELECT q.employee_id,q.current_assignment_id,q.requested_position_id,q.requested_store_id,q.effective_date,q.status,p.department_id FROM employee_placement_change_requests q JOIN positions p ON p.id=q.requested_position_id WHERE q.id=? FOR UPDATE`, id).Scan(&employeeID, &oldAssignment, &positionID, &storeID, &effective, &status, &departmentID)
+	err = tx.QueryRowContext(ctx, `SELECT q.employee_id,q.current_assignment_id,q.requested_position_id,q.requested_store_id,q.effective_date,q.status,p.department_id FROM employee_placement_change_requests q JOIN positions p ON p.id=q.requested_position_id WHERE q.id=? AND `+storescope.SQL(ctx, "q.requested_store_id")+` AND EXISTS(SELECT 1 FROM employee_assignments es WHERE es.id=q.current_assignment_id AND `+storescope.SQL(ctx, "es.store_id")+`) FOR UPDATE`, id).Scan(&employeeID, &oldAssignment, &positionID, &storeID, &effective, &status, &departmentID)
 	if err != nil {
 		return err
 	}

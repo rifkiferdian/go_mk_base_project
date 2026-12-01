@@ -83,6 +83,9 @@ func New(cfg config.Config, db *sql.DB, webRoot string) (*gin.Engine, error) {
 	r.POST("/login", authHandler.Login)
 	authorized := r.Group("/")
 	authorized.Use(auth.RequireLogin(db))
+	if db != nil {
+		authorized.Use(auth.RequireStoreScope(db))
+	}
 	var navigationService *navigation.Service
 	if db != nil {
 		navigationService = navigation.NewService(db)
