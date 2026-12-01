@@ -112,6 +112,7 @@ func New(cfg config.Config, db *sql.DB, webRoot string) (*gin.Engine, error) {
 		authorized.GET("/hrd-assessments/new", auth.RequirePermission(db, "hrd_assessments.manage"), hrdAssessmentHandler.Form)
 		authorized.GET("/hrd-assessments/monthly", auth.RequirePermission(db, "hrd_assessments.view"), hrdAssessmentHandler.Monthly)
 		authorized.GET("/reports/hrd-assessments", auth.RequirePermission(db, "hrd_assessments.view"), hrdAssessmentHandler.Report)
+		authorized.GET("/reports/combined-assessments", auth.RequirePermission(db, "hrd_assessments.view"), hrdAssessmentHandler.Combined)
 		authorized.POST("/hrd-assessments/complete-clear", auth.RequirePermission(db, "hrd_assessments.manage"), hrdAssessmentHandler.CompleteClear)
 		authorized.GET("/hrd-assessments/:id", auth.RequirePermission(db, "hrd_assessments.view"), hrdAssessmentHandler.Detail)
 		authorized.GET("/hrd-assessments/:id/edit", auth.RequirePermission(db, "hrd_assessments.manage"), hrdAssessmentHandler.Form)

@@ -454,6 +454,10 @@ func (h *Handler) render(c *gin.Context, page string, data gin.H) {
 		data["Title"] = "Laporan Bulanan HRD"
 		data["Section"] = "Laporan"
 	}
+	if key == "combined-reports" {
+		data["Title"] = "Laporan Gabungan"
+		data["Section"] = "Laporan"
+	}
 	data["Authenticated"] = true
 	data["IsDashboard"] = true
 	data["UserName"] = u.Name
