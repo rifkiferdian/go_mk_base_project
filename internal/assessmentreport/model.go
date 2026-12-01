@@ -42,6 +42,17 @@ type Filter struct {
 	RubricID     uint64
 }
 
+type MonthlyFilter struct {
+	Period              string
+	StoreID, PositionID uint64
+	Search              string
+}
+
+type MonthlyOption struct {
+	ID   uint64
+	Name string
+}
+
 type DepartmentOption struct {
 	ID   uint64
 	Name string

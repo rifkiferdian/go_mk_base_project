@@ -3,6 +3,7 @@ package hrdassessment
 import (
 	"fmt"
 	"mksiaga/internal/storescope"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -23,7 +24,7 @@ func (h *Handler) Report(c *gin.Context) {
 		h.message(c, "error", "Bulan laporan tidak valid.")
 		return
 	}
-	rows, e := h.db.QueryContext(c, `SELECT e.id,COALESCE(m.id,0),COALESCE(m.employee_number,e.employee_number),COALESCE(m.employee_name,e.name),COALESCE(m.position_name,p.name,''),COALESCE(m.department_name,d.name,''),COALESCE(m.store_name,s.name,''),COALESCE(m.employment_status,ep.employment_status,''),COALESCE(m.assessor_name,''),COALESCE(m.status,'unreviewed')
+	rows, e := h.db.QueryContext(c, `SELECT e.id,COALESCE(m.id,0),COALESCE(m.employee_number,e.employee_number),COALESCE(m.employee_name,e.name),COALESCE(m.position_name,p.name,''),COALESCE(m.department_name,d.name,''),COALESCE(m.store_name,s.name,''),COALESCE(m.employment_status,ep.employment_status,''),COALESCE(m.assessor_name,''),COALESCE(m.status,'unreviewed'),COALESCE(m.notes,'')
  FROM employees e
  LEFT JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL
  LEFT JOIN positions p ON p.id=a.position_id
@@ -41,7 +42,7 @@ func (h *Handler) Report(c *gin.Context) {
 	var staff []ReportRow
 	for rows.Next() {
 		var r ReportRow
-		if e = rows.Scan(&r.EmployeeID, &r.ID, &r.Number, &r.Name, &r.Position, &r.Department, &r.Store, &r.EmploymentStatus, &r.Assessor, &r.Status); e != nil {
+		if e = rows.Scan(&r.EmployeeID, &r.ID, &r.Number, &r.Name, &r.Position, &r.Department, &r.Store, &r.EmploymentStatus, &r.Assessor, &r.Status, &r.Notes); e != nil {
 			rows.Close()
 			h.fail(c, e)
 			return
@@ -99,6 +100,18 @@ func (h *Handler) Report(c *gin.Context) {
 			sanctions++
 		}
 	}
+	if c.Query("export") == "excel" {
+		selected := filterHRDExport(staff, c.Query("search"), c.Query("store"), c.Query("position"), c.Query("status"), c.Query("result"))
+		data, err := hrdReportWorkbook(selected)
+		if err != nil {
+			h.fail(c, err)
+			return
+		}
+		c.Header("Content-Disposition", `attachment; filename="laporan-umum-hrd-`+period+`.xlsx"`)
+		c.Header("Cache-Control", "no-store")
+		c.Data(200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data)
+		return
+	}
 	month, _ := time.Parse("2006-01", period)
 	months := []string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 	completion := 0
@@ -106,4 +119,20 @@ func (h *Handler) Report(c *gin.Context) {
 		completion = done * 100 / len(staff)
 	}
 	h.render(c, "report", gin.H{"Period": period, "PeriodLabel": fmt.Sprintf("%s %d", months[int(month.Month())-1], month.Year()), "Completion": completion, "ReportRows": staff, "Count": len(staff), "Done": done, "Pending": pending, "Violating": violating, "Sanctions": sanctions, "NavigationKey": "hrd-reports"})
+}
+
+func filterHRDExport(staff []ReportRow, search, store, position, status, result string) []ReportRow {
+	var out []ReportRow
+	search = strings.ToLower(strings.TrimSpace(search))
+	for _, r := range staff {
+		text := strings.ToLower(strings.Join([]string{r.Name, r.Number, r.Position, r.Department, r.Store, r.EmploymentStatus, r.Assessor}, " "))
+		hasFindings := "Tanpa temuan tercatat"
+		if r.Violations > 0 {
+			hasFindings = "Dengan pelanggaran"
+		}
+		if strings.Contains(text, search) && (store == "" || r.Store == store) && (position == "" || r.Position == position) && (status == "" || r.Status == status) && (result == "" || hasFindings == result) {
+			out = append(out, r)
+		}
+	}
+	return out
 }

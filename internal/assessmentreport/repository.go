@@ -88,8 +88,17 @@ func (r *Repository) Periods(ctx context.Context, filter Filter) ([]Performance,
 }
 
 func (r *Repository) Recent(ctx context.Context, filter Filter) ([]RecentResult, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT a.employee_name,a.employee_number,COALESCE(a.trainee_position_name,''),a.department_name,a.store_name,a.training_month,COALESCE(b.name,CONCAT('Bulan ',a.training_month)),DATE_FORMAT(a.assessment_date,'%d-%m-%Y'),a.assessor_name,COALESCE(v.average_score,0),COALESCE(v.rating,'')
-		FROM trainee_assessments a JOIN trainee_assessment_results v ON v.assessment_id=a.id LEFT JOIN trainee_assessment_rubrics b ON b.id=a.rubric_id WHERE a.status='final'`+reportFilter(ctx)+` ORDER BY a.assessment_date DESC,a.id DESC LIMIT 10`, filterArgs(filter)...)
+	return r.results(ctx, filter, "", nil, true)
+}
+
+func (r *Repository) results(ctx context.Context, filter Filter, extra string, extraArgs []any, recent bool) ([]RecentResult, error) {
+	query := `SELECT a.employee_name,a.employee_number,COALESCE(a.trainee_position_name,''),a.department_name,a.store_name,a.training_month,COALESCE(b.name,CONCAT('Bulan ',a.training_month)),DATE_FORMAT(a.assessment_date,'%d-%m-%Y'),a.assessor_name,COALESCE(v.average_score,0),COALESCE(v.rating,'')
+		FROM trainee_assessments a JOIN trainee_assessment_results v ON v.assessment_id=a.id LEFT JOIN trainee_assessment_rubrics b ON b.id=a.rubric_id WHERE a.status='final'` + reportFilter(ctx) + extra + ` ORDER BY a.assessment_date DESC,a.id DESC`
+	if recent {
+		query += " LIMIT 10"
+	}
+	args := append(filterArgs(filter), extraArgs...)
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

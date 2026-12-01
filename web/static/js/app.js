@@ -1100,6 +1100,15 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
     });
 
     if (count) count.textContent = `${filteredRows.length} data`;
+    table.querySelectorAll("[data-filter-export]").forEach(link => {
+      const url = new URL(link.href, window.location.href);
+      const values = { search: search?.value.trim() ?? "", store: store?.value ?? "", position: guard?.value ?? "", status: status?.value ?? "", result: extra?.value ?? "" };
+      Object.entries(values).forEach(([key,value]) => {
+        if (value) url.searchParams.set(key,value);
+        else url.searchParams.delete(key);
+      });
+      link.href = url.toString();
+    });
     empty?.classList.toggle("hidden", filteredRows.length !== 0 || rows.length === 0);
     mobileEmpty?.classList.toggle("hidden", filteredRows.length !== 0 || mobileRows.length === 0);
     renderPagination(filteredRows.length, totalPages);

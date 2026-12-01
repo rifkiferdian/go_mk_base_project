@@ -21,8 +21,9 @@ test('nested HRD filters resolve explicit table and filter/reset/paginate', () =
     filterStatus: i % 2 ? 'final' : 'unreviewed', filterExtra: i % 2 ? 'Dengan pelanggaran' : 'Tanpa temuan tercatat',
   } }));
   const empty = element();
+  const exportLink = { href: 'http://localhost/reports/hrd-assessments?period=2026-12&export=excel' };
   const table = { ...element(), matches: selector => selector === '[data-filter-table]',
-    querySelectorAll: () => rows, querySelector: () => empty };
+    querySelectorAll: selector => selector === '[data-filter-export]' ? [exportLink] : rows, querySelector: () => empty };
   const paginationButtons = element(), paginationInfo = element(), pageSize = element();
   pageSize.value = '25';
   const pagination = { ...element(), querySelector: selector => ({ '[data-pagination-buttons]': paginationButtons, '[data-pagination-info]': paginationInfo, '[data-page-size]': pageSize })[selector] ?? null };
@@ -36,7 +37,7 @@ test('nested HRD filters resolve explicit table and filter/reset/paginate', () =
   const source = fs.readFileSync(path.join(__dirname, '../web/static/js/app.js'), 'utf8');
   const start = source.indexOf('document.querySelectorAll("[data-access-filter]")');
   const end = source.indexOf('document.querySelectorAll("[data-permission-select]")', start);
-  vm.runInNewContext(source.slice(start, end), { document, Option: function(text, value) { this.text = text; this.value = value; } });
+  vm.runInNewContext(source.slice(start, end), { document, URL, window: { location: { href: 'http://localhost/reports/hrd-assessments' } }, Option: function(text, value) { this.text = text; this.value = value; } });
   const visible = () => rows.filter(row => !row.classList.hidden).length;
   assert.equal(controls.count.textContent, '30 data');
   assert.equal(visible(), 25);
@@ -48,8 +49,10 @@ test('nested HRD filters resolve explicit table and filter/reset/paginate', () =
   pageSize.value = '25'; pageSize.listeners.change();
   assert.ok(controls.guard.options.some(option => option.value === 'Security'));
   controls.store.value = 'MK-1'; controls.store.listeners.change(); assert.equal(visible(), 10);
+  assert.equal(new URL(exportLink.href).searchParams.get('store'), 'MK-1');
   controls.guard.value = 'Security'; controls.guard.listeners.change(); assert.equal(visible(), 5);
   controls.reset.listeners.click(); assert.equal(controls.store.value, '');
+  assert.equal(new URL(exportLink.href).searchParams.has('store'), false);
   controls.search.value = 'Staff 29'; controls.search.listeners.input();
   assert.equal(visible(), 1);
   controls.reset.listeners.click(); assert.equal(visible(), 25);

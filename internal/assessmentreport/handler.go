@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"mksiaga/internal/auth"
@@ -25,6 +26,43 @@ func (h *Handler) Index(c *gin.Context) {
 	departmentID, _ := strconv.ParseUint(c.Query("department_id"), 10, 64)
 	rubricID, _ := strconv.ParseUint(c.Query("rubric_id"), 10, 64)
 	filter := Filter{DepartmentID: departmentID, RubricID: rubricID}
+	period := c.Query("period")
+	if period == "" {
+		period = time.Now().In(time.FixedZone("WIB", 25200)).Format("2006-01")
+	}
+	parsed, parseErr := time.Parse("2006-01", period)
+	if parseErr != nil || parsed.Format("2006-01") != period {
+		c.String(400, "Bulan laporan tidak valid.")
+		return
+	}
+	storeID, _ := strconv.ParseUint(c.Query("store_id"), 10, 64)
+	positionID, _ := strconv.ParseUint(c.Query("position_id"), 10, 64)
+	monthlyFilter := MonthlyFilter{Period: period, StoreID: storeID, PositionID: positionID, Search: strings.TrimSpace(c.Query("search"))}
+	monthly, err := h.service.Monthly(c, filter, monthlyFilter)
+	if err != nil {
+		slog.Error("monthly special report", "error", err)
+		c.Redirect(303, "/errors/500")
+		return
+	}
+	if c.Query("export") == "excel" {
+		data, e := monthlyWorkbook(monthly)
+		if e != nil {
+			c.Redirect(303, "/errors/500")
+			return
+		}
+		c.Header("Content-Disposition", `attachment; filename="penilaian-khusus-`+period+`.xlsx"`)
+		c.Header("Cache-Control", "no-store")
+		c.Data(200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data)
+		return
+	}
+	stores, positions, err := h.service.MonthlyOptions(c)
+	if err != nil {
+		c.Redirect(303, "/errors/500")
+		return
+	}
+	exportQuery := c.Request.URL.Query()
+	exportQuery.Set("period", period)
+	exportQuery.Set("export", "excel")
 	report, err := h.service.ReportWithFilter(c, filter)
 	if err != nil {
 		slog.Error("assessment report", "error", err)
@@ -53,6 +91,7 @@ func (h *Handler) Index(c *gin.Context) {
 		"UserName": user.Name, "UserInitials": reportInitials(user.Name), "StoreName": user.StoreName, "RoleName": user.RoleName,
 		"CSRFToken": token, "Menus": menus, "Report": report, "Filter": filter,
 		"Departments": departments, "Rubrics": rubrics,
+		"MonthlyFilter": monthlyFilter, "MonthlyResults": monthly, "MonthlyStores": stores, "MonthlyPositions": positions, "MonthlyExportURL": "/reports/trainee-assessments?" + exportQuery.Encode(),
 	})
 }
 
