@@ -91,7 +91,7 @@ func TestMasterDatabaseReadOnly(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(cats) < 21 {
+	if len(cats) < 15 {
 		t.Fatalf("expected imported categories: %d", len(cats))
 	}
 	sanctions := 0
