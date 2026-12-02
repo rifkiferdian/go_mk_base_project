@@ -2,6 +2,57 @@
 @source "../../templates";
 @source "../../static/js";
 
+.hrd-settings-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  max-width: 100%;
+  padding: .375rem;
+  border: 1px solid #fed7aa;
+  border-radius: 1rem;
+  background: #fff7ed;
+}
+.hrd-settings-tab {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  flex: 1 1 auto;
+  padding: .625rem 1rem;
+  border: 1px solid transparent;
+  border-radius: .75rem;
+  color: #9a3412;
+  font-size: .8125rem;
+  font-weight: 600;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.hrd-settings-tab-icon {
+  display: grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  flex-shrink: 0;
+  border-radius: .5rem;
+  background: #ffedd5;
+  color: #ea580c;
+}
+.hrd-settings-tab:hover { background: #ffedd5; }
+.hrd-settings-tab[aria-current="page"] {
+  border-color: #ea580c;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: white;
+  box-shadow: 0 3px 8px #ea580c26;
+}
+.hrd-settings-tab[aria-current="page"] .hrd-settings-tab-icon { background: #ffffff26; color: white; }
+.hrd-settings-tab:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
+
+/* Compact desktop layouts while preserving the user's preferred font size.
+   Keep mobile controls at their original size for comfortable touch input. */
+@media screen and (min-width: 768px) {
+  html {
+    font-size: 90%;
+  }
+}
+
 body:has(dialog[open]) {
   overflow: hidden;
 }
@@ -26,19 +77,19 @@ body:has(dialog[open]) {
 .fa-solid[class~="size-[19px]"] { font-size: 19px; }
 .fa-solid[class~="size-[22px]"] { font-size: 22px; }
 
-/* Keep the sidebar scrollable on short screens without showing a distracting
-   native scrollbar beside the navigation items. */
+/* Orange scrollbar makes overflow visible on short screens. */
 .app-sidebar-nav {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: #fb923c #fff7ed;
   overscroll-behavior: contain;
 }
 
 .app-sidebar-nav::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+  width: 6px;
 }
+.app-sidebar-nav::-webkit-scrollbar-track { background: #fff7ed; border-radius: 999px; }
+.app-sidebar-nav::-webkit-scrollbar-thumb { background: #fb923c; border-radius: 999px; }
+.app-sidebar-nav::-webkit-scrollbar-thumb:hover { background: #f97316; }
 
 /* Score rules fit the available workspace instead of forcing a 1400px table.
    On small screens each row becomes a card, so horizontal scrolling is not
