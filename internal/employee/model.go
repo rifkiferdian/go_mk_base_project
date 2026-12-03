@@ -3,6 +3,9 @@ package employee
 import "database/sql"
 
 type Employee struct {
+	JobLevelName                                               string
+	CompanyID                                                  uint64
+	CompanyName                                                string
 	ID, CurrentAssignmentID, PositionID, DepartmentID, StoreID uint64
 	EmployeeNumber, Name, Email, Phone, Status                 string
 	EmploymentStatus, PositionName, DepartmentName, StoreName  string
@@ -15,6 +18,8 @@ type Employee struct {
 }
 
 type Profile struct {
+	CompanyID                                                                               uint64
+	CompanyName                                                                             string
 	EmployeeID                                                                              uint64
 	EmployeeNumber, EmployeeName                                                            string
 	BirthPlace, BirthDate, Gender, Address, JoinedDate, EmploymentEndedAt, EmploymentStatus string
@@ -44,6 +49,7 @@ type Option struct {
 }
 
 type EmployeeInput struct {
+	CompanyID                                                                 uint64
 	EmployeeNumber, Name, Email, Phone, Status                                string
 	BirthPlace, BirthDate, Gender, Address, JoinedDate, EmploymentEndedAt     string
 	EmploymentStatus                                                          string
@@ -52,6 +58,7 @@ type EmployeeInput struct {
 	AssignmentStartedAt                                                       string
 }
 type ProfileInput struct {
+	CompanyID                                                                               uint64
 	EmployeeID                                                                              uint64
 	BirthPlace, BirthDate, Gender, Address, JoinedDate, EmploymentEndedAt, EmploymentStatus string
 	PhotoPath, EmergencyContactName, EmergencyContactPhone, EmergencyContactRelationship    string
@@ -63,6 +70,13 @@ type AssignmentInput struct {
 type ReportingLineInput struct {
 	EmployeeAssignmentID, SupervisorAssignmentID uint64
 	StartedAt, EndedAt                           string
+}
+
+func nullableID(v uint64) any {
+	if v == 0 {
+		return nil
+	}
+	return v
 }
 
 func nullableString(v string) any {

@@ -57,7 +57,7 @@ func TestCombinedReportTemplate(t *testing.T) {
 }
 
 func TestCombinedWorkbook(t *testing.T) {
-	data, err := combinedWorkbook([]CombinedRow{{Number: "00123", Name: "=1+1 & contoh", GeneralStatus: "final", General: sql.NullFloat64{Valid: true}, Special: sql.NullFloat64{Valid: true, Float64: 25}, Calculable: true}})
+	data, err := combinedWorkbook([]CombinedRow{{CompanyName: "PT A & B", Number: "00123", Name: "=1+1 & contoh", GeneralStatus: "final", General: sql.NullFloat64{Valid: true}, Special: sql.NullFloat64{Valid: true, Float64: 25}, Calculable: true}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestCombinedWorkbook(t *testing.T) {
 		}
 		if f.Name == "xl/worksheets/sheet1.xml" {
 			found = true
-			for _, s := range []string{"Lembur", "Uang Makan", "ATM", "00123", "=1+1 &amp; contoh", `<c r="I2"><v>187500</v></c>`, `<c r="M2"><v>187500</v></c>`} {
+			for _, s := range []string{"PT A &amp; B", "Lembur", "Uang Makan", "ATM", "00123", "=1+1 &amp; contoh", `<c r="I2"><v>187500</v></c>`, `<c r="M2"><v>187500</v></c>`} {
 				if !bytes.Contains(body, []byte(s)) {
 					t.Fatalf("missing %s", s)
 				}

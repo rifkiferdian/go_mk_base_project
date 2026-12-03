@@ -32,7 +32,7 @@ func combinedWorkbook(rows []CombinedRow) ([]byte, error) {
 		} else if r.GeneralStatus != "final" || !r.Special.Valid {
 			notes += "\nNominal sementara: penilaian belum lengkap."
 		}
-		values := []string{r.Number, r.Name, r.Supervisor, r.Position, r.Store, "", fmt.Sprintf("%.0f%%", r.General.Float64), fmt.Sprintf("%.0f%%", r.Special.Float64), "", "", "", "", "", strings.TrimSpace(notes)}
+		values := []string{r.Number, r.Name, r.Supervisor, r.Position, r.Store, r.CompanyName, fmt.Sprintf("%.0f%%", r.General.Float64), fmt.Sprintf("%.0f%%", r.Special.Float64), "", "", "", "", "", strings.TrimSpace(notes)}
 		fmt.Fprintf(&sheet, `<row r="%d">`, n)
 		for col, value := range values {
 			ref := fmt.Sprintf("%c%d", 'A'+col, n)

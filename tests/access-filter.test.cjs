@@ -14,10 +14,10 @@ test('nested HRD filters resolve explicit table and filter/reset/paginate', () =
     append(...items) { this.children.push(...items); }, replaceChildren() { this.children = []; },
     insertAdjacentElement() {},
   });
-  const controls = Object.fromEntries(['search','guard','store','extra','status','count','reset'].map(key => [key, element()]));
+  const controls = Object.fromEntries(['search','guard','store','extra','status','company','count','reset'].map(key => [key, element()]));
   const rows = Array.from({ length: 30 }, (_, i) => ({ ...element(), dataset: {
     filterSearch: `Staff ${i}`, filterGuard: i % 2 ? 'Kasir' : 'Security',
-    filterStore: i < 10 ? 'MK-1' : 'MK-2',
+    filterCompany: String(i % 3), filterStore: i < 10 ? 'MK-1' : 'MK-2',
     filterStatus: i % 2 ? 'final' : 'unreviewed', filterExtra: i % 2 ? 'Dengan pelanggaran' : 'Tanpa temuan tercatat',
   } }));
   const empty = element();
@@ -41,6 +41,11 @@ test('nested HRD filters resolve explicit table and filter/reset/paginate', () =
   const visible = () => rows.filter(row => !row.classList.hidden).length;
   assert.equal(controls.count.textContent, '30 data');
   assert.equal(visible(), 25);
+  controls.company.value = '1'; controls.company.listeners.change(); assert.equal(visible(), 10);
+  controls.store.value = 'MK-1'; controls.store.listeners.change(); assert.equal(visible(), 3);
+  controls.reset.listeners.click(); assert.equal(controls.company.value, ''); assert.equal(visible(), 25);
+  controls.company.value = '0'; controls.company.listeners.change(); assert.equal(visible(), 10);
+  controls.reset.listeners.click();
   paginationButtons.children.at(-1).listeners.click();
   assert.equal(visible(), 5);
   assert.match(paginationInfo.textContent, /26.*30/);

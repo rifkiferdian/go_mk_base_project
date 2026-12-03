@@ -50,7 +50,7 @@ func (s *Service) AssignmentOptions(c context.Context) ([]Option, error) {
 
 func (s *Service) CreateEmployee(c context.Context, x EmployeeInput) error {
 	x = cleanEmployee(x)
-	if invalidEmployee(x) || !s.validEmployeeAssignment(c, x) {
+	if invalidEmployee(x) || !s.validCompany(c, x.CompanyID) || !s.validEmployeeAssignment(c, x) {
 		return ErrInvalid
 	}
 	return dbErr(s.repository.CreateEmployee(c, x))
@@ -60,7 +60,7 @@ func (s *Service) UpdateEmployee(c context.Context, id uint64, x EmployeeInput) 
 		return e
 	}
 	x = cleanEmployee(x)
-	if invalidEmployee(x) || !s.validEmployeeAssignment(c, x) {
+	if invalidEmployee(x) || !s.validCompany(c, x.CompanyID) || !s.validEmployeeAssignment(c, x) {
 		return ErrInvalid
 	}
 	return dbErr(s.repository.UpdateEmployee(c, id, x))
@@ -122,7 +122,7 @@ func (s *Service) CreateProfile(c context.Context, x ProfileInput) error {
 		return e
 	}
 	x = cleanProfile(x)
-	if invalidProfile(x) {
+	if invalidProfile(x) || !s.validCompany(c, x.CompanyID) {
 		return ErrInvalid
 	}
 	return dbErr(s.repository.CreateProfile(c, x))
@@ -133,7 +133,7 @@ func (s *Service) UpdateProfile(c context.Context, id uint64, x ProfileInput) er
 	}
 	x.EmployeeID = id
 	x = cleanProfile(x)
-	if invalidProfile(x) {
+	if invalidProfile(x) || !s.validCompany(c, x.CompanyID) {
 		return ErrInvalid
 	}
 	return dbErr(s.repository.UpdateProfile(c, id, x))
@@ -276,4 +276,16 @@ func dbErr(e error) error {
 		}
 	}
 	return e
+}
+
+func (s *Service) CompanyOptions(c context.Context) ([]Option, error) {
+	return s.repository.Options(c, "SELECT id,name FROM companies ORDER BY name")
+}
+func (s *Service) validCompany(c context.Context, id uint64) bool {
+	if id == 0 {
+		return true
+	}
+	var found bool
+	err := s.repository.db.QueryRowContext(c, "SELECT EXISTS(SELECT 1 FROM companies WHERE id=?)", id).Scan(&found)
+	return err == nil && found
 }

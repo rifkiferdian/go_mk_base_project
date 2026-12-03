@@ -34,13 +34,15 @@ func TestHRDStoreIsolation(t *testing.T) {
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
 	queries := []string{
+		`CREATE TEMPORARY TABLE companies(id BIGINT PRIMARY KEY,code VARCHAR(50),name VARCHAR(150))`,
+		`INSERT INTO companies VALUES(1,'alpha','PT ALPHA'),(2,'beta','PT BETA')`,
 		`CREATE TEMPORARY TABLE employees(id BIGINT PRIMARY KEY,employee_number VARCHAR(50),name VARCHAR(150),status VARCHAR(20))`,
 		`CREATE TEMPORARY TABLE employee_assignments(id BIGINT PRIMARY KEY,employee_id BIGINT,position_id BIGINT,department_id BIGINT,store_id BIGINT,started_at DATE,ended_at DATE NULL)`,
 		`CREATE TEMPORARY TABLE stores(id BIGINT PRIMARY KEY,name VARCHAR(150),status VARCHAR(20),deleted_at DATETIME NULL)`,
 		`CREATE TEMPORARY TABLE positions(id BIGINT PRIMARY KEY,name VARCHAR(150),job_level_id BIGINT)`,
 		`CREATE TEMPORARY TABLE job_levels(id BIGINT PRIMARY KEY,code VARCHAR(50))`,
 		`CREATE TEMPORARY TABLE departments(id BIGINT PRIMARY KEY,name VARCHAR(150))`,
-		`CREATE TEMPORARY TABLE employee_profiles(employee_id BIGINT PRIMARY KEY,employment_status VARCHAR(50))`,
+		`CREATE TEMPORARY TABLE employee_profiles(employee_id BIGINT PRIMARY KEY,employment_status VARCHAR(50),company_id BIGINT)`,
 		`CREATE TEMPORARY TABLE employee_reporting_lines(employee_assignment_id BIGINT,supervisor_assignment_id BIGINT,started_at DATE,ended_at DATE NULL)`,
 		`CREATE TEMPORARY TABLE trainee_assessments(id BIGINT PRIMARY KEY,trainee_employee_id BIGINT,trainee_assignment_id BIGINT,trainee_position_name VARCHAR(150),store_id BIGINT,store_name VARCHAR(150),assessment_date DATE,status VARCHAR(20),notes TEXT)`,
 		`CREATE TEMPORARY TABLE trainee_assessment_results(assessment_id BIGINT, deduction_percentage DECIMAL(5,2))`,
@@ -51,7 +53,7 @@ func TestHRDStoreIsolation(t *testing.T) {
 		`INSERT INTO positions VALUES(1,'Position',1)`,
 		`INSERT INTO departments VALUES(1,'Department')`,
 		`INSERT INTO employees VALUES(1,'001','Allowed employee','active'),(2,'002','Forbidden employee','active')`,
-		`INSERT INTO employee_profiles VALUES(1,'trainee'),(2,'trainee')`,
+		`INSERT INTO employee_profiles VALUES(1,'trainee',1),(2,'trainee',2)`,
 		`INSERT INTO employee_assignments VALUES(1,1,1,1,1,'2026-01-01',NULL),(2,2,1,1,2,'2026-01-01',NULL)`,
 		`INSERT INTO hrd_monthly_assessments(id,store_id,employee_id,period_month,employee_number,employee_name,position_name,store_name,assessor_user_id,assessor_name,status,notes) VALUES(1,1,1,'2026-12-01','001','Allowed employee','Position','Allowed store',1,'HRD','final','Allowed notes'),(2,2,2,'2026-12-01','002','Forbidden employee','Position','Forbidden store',1,'HRD','final','Forbidden notes')`,
 		`INSERT INTO trainee_assessments VALUES(1,1,1,'Position',1,'Allowed store','2026-12-01','final','Allowed special'),(2,2,2,'Position',2,'Forbidden store','2026-12-01','final','Forbidden special')`,
@@ -88,6 +90,16 @@ func TestHRDStoreIsolation(t *testing.T) {
 	r.GET("/monthly", h.Monthly)
 	r.GET("/report", h.Report)
 	r.GET("/combined", h.Combined)
+	for _, tc := range []struct {
+		company string
+		present bool
+	}{{"1", true}, {"2", false}} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", "/combined?period=2026-12&company_id="+url.QueryEscape(tc.company), nil))
+		if w.Code != 200 || strings.Contains(w.Body.String(), "Allowed employee") != tc.present {
+			t.Fatalf("company filter %s: status %d, expected employee present=%v", tc.company, w.Code, tc.present)
+		}
+	}
 	r.GET("/detail/:id", h.Detail)
 	r.POST("/save", h.Save)
 	r.POST("/update/:id", h.Save)

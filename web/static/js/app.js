@@ -528,6 +528,7 @@ document.querySelectorAll("[data-edit-organization]").forEach((button) => {
     const names = {
       "job-level": ["editJobLevelDialog", "editJobLevelForm", "job-levels"],
       position: ["editPositionDialog", "editPositionForm", "positions"],
+      company: ["editCompanyDialog", "editCompanyForm", "companies"],
       department: ["editDepartmentDialog", "editDepartmentForm", "departments"],
     };
     const config = names[button.dataset.kind];
@@ -561,8 +562,8 @@ document.querySelectorAll("[data-edit-employee]").forEach((button) => {
     form.elements.phone.value = button.dataset.phone ?? "";
     form.elements.status.value = button.dataset.status ?? "active";
     const details = document.querySelector(`[data-employee-details] [data-employee-id="${button.dataset.id}"]`);
-    const values = { birth_place: "birthPlace", birth_date: "birthDate", gender: "gender", address: "address", joined_date: "joinedDate", employment_ended_at: "employmentEndedAt", employment_status: "employmentStatus", emergency_contact_name: "emergencyName", emergency_contact_phone: "emergencyPhone", emergency_contact_relationship: "emergencyRelationship" };
-    Object.entries(values).forEach(([field, data]) => { form.elements[field].value = details?.dataset[data] ?? ""; });
+    const values = { company_id: "companyId", birth_place: "birthPlace", birth_date: "birthDate", gender: "gender", address: "address", joined_date: "joinedDate", employment_ended_at: "employmentEndedAt", employment_status: "employmentStatus", emergency_contact_name: "emergencyName", emergency_contact_phone: "emergencyPhone", emergency_contact_relationship: "emergencyRelationship" };
+    Object.entries(values).forEach(([field, data]) => { form.elements[field].value = (field === "company_id" && details?.dataset[data] === "0") ? "" : (details?.dataset[data] ?? ""); });
     form.elements.department_id.value = details?.dataset.departmentId ?? "";
     form.elements.department_id.dispatchEvent(new Event("change", { bubbles: true }));
     form.elements.position_id.value = details?.dataset.positionId ?? "";
@@ -578,8 +579,8 @@ document.querySelectorAll("[data-edit-profile]").forEach((button) => {
     const form = document.getElementById("editProfileForm");
     if (!dialog || !form) return;
     form.action = `/master/employee-profiles/${button.dataset.id}/update`;
-    const values = { birth_place: "birthPlace", birth_date: "birthDate", gender: "gender", address: "address", joined_date: "joinedDate", employment_ended_at: "employmentEndedAt", employment_status: "employmentStatus", photo_path: "photoPath", emergency_contact_name: "emergencyName", emergency_contact_phone: "emergencyPhone", emergency_contact_relationship: "emergencyRelationship" };
-    Object.entries(values).forEach(([field, data]) => { form.elements[field].value = button.dataset[data] ?? ""; });
+    const values = { company_id: "companyId", birth_place: "birthPlace", birth_date: "birthDate", gender: "gender", address: "address", joined_date: "joinedDate", employment_ended_at: "employmentEndedAt", employment_status: "employmentStatus", photo_path: "photoPath", emergency_contact_name: "emergencyName", emergency_contact_phone: "emergencyPhone", emergency_contact_relationship: "emergencyRelationship" };
+    Object.entries(values).forEach(([field, data]) => { form.elements[field].value = (field === "company_id" && button.dataset[data] === "0") ? "" : (button.dataset[data] ?? ""); });
     dialog.showModal();
   });
 });
@@ -591,7 +592,7 @@ document.querySelectorAll("[data-edit-assignment]").forEach((button) => {
     if (!dialog || !form) return;
     form.action = `/master/employee-assignments/${button.dataset.id}/update`;
     const values = { employee_id: "employeeId", position_id: "positionId", department_id: "departmentId", store_id: "storeId", started_at: "startedAt" };
-    Object.entries(values).forEach(([field, data]) => { form.elements[field].value = button.dataset[data] ?? ""; });
+    Object.entries(values).forEach(([field, data]) => { form.elements[field].value = (field === "company_id" && button.dataset[data] === "0") ? "" : (button.dataset[data] ?? ""); });
     dialog.showModal();
   });
 });
@@ -955,6 +956,7 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   const department = filter.querySelector("[data-filter-department]");
   const status = filter.querySelector("[data-filter-status]");
   const employment = filter.querySelector("[data-filter-employment]");
+  const company = filter.querySelector("[data-filter-company]");
   const questionGroup = filter.querySelector("[data-filter-question-group]");
   if (questionGroup) {
     const selectedGroup = new URLSearchParams(window.location.search).get("group_id");
@@ -1082,7 +1084,8 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
       const matchesSupervisor = !selectedSupervisor || (row.dataset.filterSupervisor ?? "").toLowerCase().includes(selectedSupervisor);
       const matchesEmployment = !employment?.value || row.dataset.filterEmployment === employment.value;
       const matchesQuestionGroup = !questionGroup?.value || row.dataset.filterQuestionGroup === questionGroup.value;
-      return matchesStore && matchesQuestionGroup && matchesEmployment && matchesSearch && matchesGuard && matchesExtra && matchesDepartment && matchesStatus && matchesSupervisor;
+      const matchesCompany = !company?.value || row.dataset.filterCompany === company.value;
+      return matchesCompany && matchesStore && matchesQuestionGroup && matchesEmployment && matchesSearch && matchesGuard && matchesExtra && matchesDepartment && matchesStatus && matchesSupervisor;
     });
     const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
     currentPage = Math.min(currentPage, totalPages);
@@ -1130,10 +1133,11 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
     applyAccessFilter(true);
   });
   employment?.addEventListener("change", () => applyAccessFilter(true));
+  company?.addEventListener("change", () => applyAccessFilter(true));
   status?.addEventListener("change", () => applyAccessFilter(true));
   supervisor?.addEventListener(supervisor.matches("select") ? "change" : "input", () => applyAccessFilter(true));
   filter.querySelector("[data-filter-reset]")?.addEventListener("click", () => {
-    [search, guard, store, extra, department, status, employment, supervisor, questionGroup].forEach(control => {
+    [search, guard, store, extra, department, status, employment, company, supervisor, questionGroup].forEach(control => {
       if (control) control.value = "";
     });
     updateDependentExtra();

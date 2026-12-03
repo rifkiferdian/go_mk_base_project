@@ -62,3 +62,11 @@ Rollback akan menghapus seluruh tabel dan datanya, sehingga hanya jalankan pada 
 Get-Content -Raw migrations/000001_create_identity_and_access.down.sql |
   & 'C:\xampp8.2.12\mysql\bin\mysql.exe' -u root mksiaga_dev
 ```
+
+## Migrasi 000022
+
+Jalankan 000022_employee_profile_company.up.sql sebelum memakai biodata dan laporan gabungan versi ini. Kolom company_name menyimpan PT karyawan; data lama tetap kosong sampai dilengkapi melalui Biodata Karyawan. Filter PT dan ekspor Excel laporan gabungan memakai PT terkini dari biodata.
+
+## Migrasi 000023
+
+Jalankan 000023_company_master.up.sql setelah migrasi 000022. Migrasi membuat master companies, memindahkan nama PT lama ke master, menghubungkan employee_profiles.company_id, lalu menghapus kolom teks company_name. Menu Master Data > Master PT menyediakan tambah, edit, pencarian, dan hapus PT yang belum dipakai. Kode dan nama PT unik. Permission companies.view/create/update/delete otomatis diberikan ke superadmin; akses role lain diatur melalui modul Role. Form karyawan dan biodata serta filter laporan gabungan memakai ID PT.

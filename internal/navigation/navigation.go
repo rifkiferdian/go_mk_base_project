@@ -43,6 +43,7 @@ var definitions = []definition{
 	{group: "Laporan", key: "combined-reports", label: "Laporan Gabungan", url: "/reports/combined-assessments", permission: "hrd_assessments.view"},
 	{group: "Kepegawaian", key: "my-team", label: "Tim Saya", url: "/my-team", permission: "team.view"},
 	{group: "Kepegawaian", key: "placement-change-requests", label: "Pengajuan Penempatan", url: "/placement-change-requests", permission: "placement_change_requests.view"},
+	{group: "Master Data", parent: "master", key: "companies", label: "Master PT", url: "/master/companies", permission: "companies.view"},
 	{group: "Master Data", parent: "master", key: "stores", label: "Store", url: "/master/stores", permission: "stores.view"},
 	{group: "Master Data", parent: "master", key: "departments", label: "Bagian", url: "/master/departments", permission: "departments.view"},
 	{group: "Master Data", parent: "master", key: "positions", label: "Jabatan", url: "/master/positions", permission: "positions.view"},

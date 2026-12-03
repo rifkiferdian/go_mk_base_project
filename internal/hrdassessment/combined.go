@@ -4,6 +4,9 @@ import (
 	"database/sql"
 	"math"
 	"mksiaga/internal/storescope"
+	"sort"
+
+	"mksiaga/internal/employee"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +19,8 @@ const appreciationBase int64 = 250000
 type CombinedRow struct {
 	EmployeeID, GeneralID, SpecialID                 uint64
 	Number, Name, Supervisor, Position, Store, Notes string
+	CompanyID                                        uint64
+	CompanyName                                      string
 	GeneralStatus                                    string
 	GeneralNotes                                     string
 	General, Special                                 sql.NullFloat64
@@ -52,6 +57,11 @@ func combinedNotes(notes ...string) string {
 }
 
 func (h *Handler) Combined(c *gin.Context) {
+	company, err := strconv.ParseUint(c.DefaultQuery("company_id", "0"), 10, 64)
+	if err != nil {
+		h.message(c, "error", "PT tidak valid.")
+		return
+	}
 	period := c.Query("period")
 	if period == "" {
 		period = time.Now().In(time.FixedZone("WIB", 25200)).Format("2006-01")
@@ -62,8 +72,9 @@ func (h *Handler) Combined(c *gin.Context) {
 	}
 	start, _ := time.Parse("2006-01", period)
 	end := start.AddDate(0, 1, 0).Format("2006-01-02")
-	rows, e := h.db.QueryContext(c, `SELECT e.id,e.employee_number,e.name,COALESCE(t.trainee_position_name,g.position_name,p.name,''),COALESCE(t.store_name,g.store_name,s.name,''),COALESCE((SELECT GROUP_CONCAT(DISTINCT se.name ORDER BY se.name SEPARATOR ', ') FROM employee_reporting_lines rl JOIN employee_assignments sa ON sa.id=rl.supervisor_assignment_id JOIN employees se ON se.id=sa.employee_id WHERE rl.employee_assignment_id=COALESCE(t.trainee_assignment_id,a.id) AND rl.started_at<=LAST_DAY(?) AND (rl.ended_at IS NULL OR rl.ended_at>=?)),''),COALESCE(g.id,0),COALESCE(g.status,'unreviewed'),COALESCE(t.id,0),v.deduction_percentage,COALESCE(t.notes,''),CASE WHEN g.status='final' THEN COALESCE(g.notes,'') ELSE '' END
+	rows, e := h.db.QueryContext(c, `SELECT e.id,e.employee_number,e.name,COALESCE(ep.company_id,0),COALESCE(co.name,''),COALESCE(t.trainee_position_name,g.position_name,p.name,''),COALESCE(t.store_name,g.store_name,s.name,''),COALESCE((SELECT GROUP_CONCAT(DISTINCT se.name ORDER BY se.name SEPARATOR ', ') FROM employee_reporting_lines rl JOIN employee_assignments sa ON sa.id=rl.supervisor_assignment_id JOIN employees se ON se.id=sa.employee_id WHERE rl.employee_assignment_id=COALESCE(t.trainee_assignment_id,a.id) AND rl.started_at<=LAST_DAY(?) AND (rl.ended_at IS NULL OR rl.ended_at>=?)),''),COALESCE(g.id,0),COALESCE(g.status,'unreviewed'),COALESCE(t.id,0),v.deduction_percentage,COALESCE(t.notes,''),CASE WHEN g.status='final' THEN COALESCE(g.notes,'') ELSE '' END
  FROM employees e
+ LEFT JOIN employee_profiles ep ON ep.employee_id=e.id LEFT JOIN companies co ON co.id=ep.company_id
  LEFT JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL
  LEFT JOIN positions p ON p.id=a.position_id
  LEFT JOIN job_levels j ON j.id=p.job_level_id
@@ -80,7 +91,7 @@ func (h *Handler) Combined(c *gin.Context) {
 	var report []CombinedRow
 	for rows.Next() {
 		var r CombinedRow
-		if e = rows.Scan(&r.EmployeeID, &r.Number, &r.Name, &r.Position, &r.Store, &r.Supervisor, &r.GeneralID, &r.GeneralStatus, &r.SpecialID, &r.Special, &r.Notes, &r.GeneralNotes); e != nil {
+		if e = rows.Scan(&r.EmployeeID, &r.Number, &r.Name, &r.CompanyID, &r.CompanyName, &r.Position, &r.Store, &r.Supervisor, &r.GeneralID, &r.GeneralStatus, &r.SpecialID, &r.Special, &r.Notes, &r.GeneralNotes); e != nil {
 			rows.Close()
 			h.fail(c, e)
 			return
@@ -124,6 +135,20 @@ func (h *Handler) Combined(c *gin.Context) {
 		h.fail(c, e)
 		return
 	}
+	companies := []employee.Option{}
+	seenCompanies := map[uint64]bool{}
+	filtered := report[:0]
+	for _, r := range report {
+		if r.CompanyID != 0 && !seenCompanies[r.CompanyID] {
+			companies = append(companies, employee.Option{ID: r.CompanyID, Label: r.CompanyName})
+			seenCompanies[r.CompanyID] = true
+		}
+		if company == 0 || r.CompanyID == company {
+			filtered = append(filtered, r)
+		}
+	}
+	sort.Slice(companies, func(i, j int) bool { return companies[i].Label < companies[j].Label })
+	report = filtered
 	ready := 0
 	total := int64(0)
 	for i := range report {
@@ -160,5 +185,5 @@ func (h *Handler) Combined(c *gin.Context) {
 		c.Data(200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data)
 		return
 	}
-	h.render(c, "combined", gin.H{"Period": period, "Rows": report, "Count": len(report), "Ready": ready, "Total": rupiah(total), "Base": rupiah(appreciationBase), "NavigationKey": "combined-reports"})
+	h.render(c, "combined", gin.H{"Company": company, "Companies": companies, "Period": period, "Rows": report, "Count": len(report), "Ready": ready, "Total": rupiah(total), "Base": rupiah(appreciationBase), "NavigationKey": "combined-reports"})
 }

@@ -42,6 +42,11 @@ func (h *Handler) Employees(c *gin.Context) {
 		h.fail(c, e)
 		return
 	}
+	companies, err := h.service.CompanyOptions(c)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
 	active, inactive, assigned := 0, 0, 0
 	for _, x := range items {
 		if x.Status == "active" {
@@ -53,7 +58,7 @@ func (h *Handler) Employees(c *gin.Context) {
 			assigned++
 		}
 	}
-	h.render(c, "employee/employees.html", "employees", gin.H{"Title": "Karyawan", "Employees": items, "Positions": positions, "Departments": departments, "Stores": stores, "EmployeeCount": len(items), "ActiveCount": active, "InactiveCount": inactive, "AssignedCount": assigned})
+	h.render(c, "employee/employees.html", "employees", gin.H{"Companies": companies, "Title": "Karyawan", "Employees": items, "Positions": positions, "Departments": departments, "Stores": stores, "EmployeeCount": len(items), "ActiveCount": active, "InactiveCount": inactive, "AssignedCount": assigned})
 }
 func (h *Handler) CreateEmployee(c *gin.Context) {
 	if !h.csrf(c, "employees") {
@@ -84,7 +89,7 @@ func (h *Handler) DeleteEmployee(c *gin.Context) {
 	h.result(c, "employees", h.service.DeleteEmployee(c, id), "employee-deleted")
 }
 func employeeInput(c *gin.Context) EmployeeInput {
-	x := EmployeeInput{
+	x := EmployeeInput{CompanyID: companyID(c),
 		EmployeeNumber: c.PostForm("employee_number"), Name: c.PostForm("name"), Email: c.PostForm("email"), Phone: c.PostForm("phone"), Status: c.PostForm("status"),
 		BirthPlace: c.PostForm("birth_place"), BirthDate: c.PostForm("birth_date"), Gender: c.PostForm("gender"), Address: c.PostForm("address"),
 		JoinedDate: c.PostForm("joined_date"), EmploymentEndedAt: c.PostForm("employment_ended_at"), EmploymentStatus: c.PostForm("employment_status"),
@@ -110,7 +115,12 @@ func (h *Handler) Profiles(c *gin.Context) {
 		h.fail(c, e)
 		return
 	}
-	h.render(c, "employee/profiles.html", "employee-profiles", gin.H{"Title": "Biodata Karyawan", "Profiles": items, "AvailableEmployees": available, "ProfileCount": len(items), "IncompleteCount": len(available)})
+	companies, err := h.service.CompanyOptions(c)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	h.render(c, "employee/profiles.html", "employee-profiles", gin.H{"Companies": companies, "Title": "Biodata Karyawan", "Profiles": items, "AvailableEmployees": available, "ProfileCount": len(items), "IncompleteCount": len(available)})
 }
 func (h *Handler) CreateProfile(c *gin.Context) {
 	if !h.csrf(c, "employee-profiles") {
@@ -151,7 +161,7 @@ func profileInput(c *gin.Context) (ProfileInput, bool) {
 	if e != nil && c.PostForm("employee_id") != "" {
 		return ProfileInput{}, false
 	}
-	return ProfileInput{EmployeeID: v, BirthPlace: c.PostForm("birth_place"), BirthDate: c.PostForm("birth_date"), Gender: c.PostForm("gender"), Address: c.PostForm("address"), JoinedDate: c.PostForm("joined_date"), EmploymentEndedAt: c.PostForm("employment_ended_at"), EmploymentStatus: c.PostForm("employment_status"), PhotoPath: c.PostForm("photo_path"), EmergencyContactName: c.PostForm("emergency_contact_name"), EmergencyContactPhone: c.PostForm("emergency_contact_phone"), EmergencyContactRelationship: c.PostForm("emergency_contact_relationship")}, true
+	return ProfileInput{CompanyID: companyID(c), EmployeeID: v, BirthPlace: c.PostForm("birth_place"), BirthDate: c.PostForm("birth_date"), Gender: c.PostForm("gender"), Address: c.PostForm("address"), JoinedDate: c.PostForm("joined_date"), EmploymentEndedAt: c.PostForm("employment_ended_at"), EmploymentStatus: c.PostForm("employment_status"), PhotoPath: c.PostForm("photo_path"), EmergencyContactName: c.PostForm("emergency_contact_name"), EmergencyContactPhone: c.PostForm("emergency_contact_phone"), EmergencyContactRelationship: c.PostForm("emergency_contact_relationship")}, true
 }
 
 func (h *Handler) Assignments(c *gin.Context) {
@@ -347,4 +357,16 @@ func initials(n string) string {
 }
 func message(c string) string {
 	return map[string]string{"employee-created": "Karyawan berhasil ditambahkan.", "employee-updated": "Data karyawan berhasil diperbarui.", "employee-deleted": "Karyawan berhasil dihapus.", "profile-created": "Biodata berhasil ditambahkan.", "profile-updated": "Biodata berhasil diperbarui.", "profile-deleted": "Biodata berhasil dihapus.", "assignment-created": "Penempatan berhasil ditambahkan.", "assignment-updated": "Penempatan berhasil diperbarui.", "assignment-deleted": "Penempatan berhasil dihapus.", "reporting-created": "Relasi supervisi berhasil ditambahkan.", "reporting-updated": "Relasi supervisi berhasil diperbarui.", "reporting-deleted": "Relasi supervisi berhasil dihapus.", "invalid": "Data belum lengkap atau periode tidak valid.", "duplicate": "Data aktif atau nomor tersebut sudah digunakan.", "in-use": "Data masih digunakan oleh data lain.", "not-found": "Data tidak ditemukan.", "csrf": "Sesi form berakhir. Muat ulang halaman.", "failed": "Operasi gagal diproses."}[c]
+}
+
+func companyID(c *gin.Context) uint64 {
+	raw := c.PostForm("company_id")
+	if raw == "" {
+		return 0
+	}
+	id, err := strconv.ParseUint(raw, 10, 64)
+	if err != nil || id == 0 {
+		return ^uint64(0)
+	}
+	return id
 }
