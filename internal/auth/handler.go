@@ -40,7 +40,7 @@ func (h *Handler) Login(c *gin.Context) {
 
 	user, err := h.service.Authenticate(c.Request.Context(), login, c.PostForm("password"))
 	if errors.Is(err, ErrInvalidCredentials) {
-		h.renderLogin(c, http.StatusUnauthorized, "Username/email atau password tidak sesuai.", login)
+		h.renderLogin(c, http.StatusUnauthorized, "Username/NIP atau password tidak sesuai.", login)
 		return
 	}
 	if err != nil {

@@ -37,7 +37,7 @@ func (r *Repository) FindActiveByLogin(ctx context.Context, login string) (User,
 		FROM users u
 		JOIN user_stores us ON us.user_id = u.id
 		JOIN stores s ON s.id = us.store_id
-		WHERE (u.username = ? OR u.email = ?)
+		WHERE (u.username = ? OR u.employee_number = ?)
 			AND u.status = 'active'
 			AND u.deleted_at IS NULL
 			AND us.status = 'active'

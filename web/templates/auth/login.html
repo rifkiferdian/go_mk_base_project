@@ -62,12 +62,12 @@
         <form action="/login" method="post" class="space-y-5">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <div>
-            <label for="username" class="mb-2 block text-sm font-semibold text-slate-700">Username atau email</label>
+            <label for="username" class="mb-2 block text-sm font-semibold text-slate-700">Username atau NIP</label>
             <div class="relative">
               <span class="pointer-events-none absolute inset-y-0 left-0 grid w-12 place-items-center text-slate-400" aria-hidden="true">
                 <i class="fa-solid fa-user size-5" aria-hidden="true"></i>
               </span>
-              <input id="username" name="username" type="text" value="{{.Login}}" autocomplete="username" required autofocus placeholder="Masukkan username" class="h-13 w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-12 pr-4 text-base text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-100">
+              <input id="username" name="username" type="text" value="{{.Login}}" autocomplete="username" required autofocus placeholder="Masukkan username atau NIP" class="h-13 w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-12 pr-4 text-base text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-100">
             </div>
           </div>
 
