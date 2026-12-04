@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -65,7 +66,16 @@ func RequireLogin(db *sql.DB) gin.HandlerFunc {
 		if db != nil {
 			id := CurrentSessionID(c)
 			var active bool
-			if id == "" || db.QueryRowContext(c.Request.Context(), `SELECT EXISTS(SELECT 1 FROM user_sessions WHERE id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP(6))`, id).Scan(&active) != nil || !active {
+			if id != "" {
+				if err := db.QueryRowContext(c.Request.Context(), `SELECT EXISTS(SELECT 1 FROM user_sessions WHERE id=? AND revoked_at IS NULL AND expires_at>CURRENT_TIMESTAMP(6))`, id).Scan(&active); err != nil {
+					slog.Error("session validation unavailable", "error", err)
+					c.Header("Retry-After", "5")
+					c.Header("Cache-Control", "no-store")
+					c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"message": "Koneksi database sedang terganggu. Sesi login Anda tetap tersimpan. Silakan muat ulang beberapa saat lagi."})
+					return
+				}
+			}
+			if id == "" || !active {
 				session := sessions.Default(c)
 				session.Clear()
 				_ = session.Save()
