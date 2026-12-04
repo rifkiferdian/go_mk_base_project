@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 72" fill="none">
+  <defs>
+    <linearGradient id="ginkgo" x1="18" y1="8" x2="42" y2="56" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fef08a"/>
+      <stop offset=".55" stop-color="#facc15"/>
+      <stop offset="1" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <path d="m32 56-11-8C10 41 3 28 4 17l6-4 5 1 4-6 6 1 5-3 3 10 4-10 6 3 5-1 4 6 5-1 4 5c0 16-10 30-29 38Z" fill="url(#ginkgo)"/>
+  <path d="M30 6 33 16 32 56l-11-8C10 41 3 28 4 17l6-4 5 1 4-6 6 1Z" fill="#fff7ed" opacity=".18"/>
+  <path d="m32 55 3 13M32 53 11 19m21 33L21 14m11 38 1-29m0 30 13-37M33 54l22-34" stroke="#a16207" stroke-opacity=".4" stroke-width="1.1" stroke-linecap="round"/>
+</svg>

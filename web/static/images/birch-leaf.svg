@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 72" fill="none">
+  <defs>
+    <linearGradient id="birch" x1="20" y1="6" x2="47" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fde68a"/>
+      <stop offset=".5" stop-color="#eab308"/>
+      <stop offset="1" stop-color="#a16207"/>
+    </linearGradient>
+  </defs>
+  <path d="m32 3 6 11 5 3-1 4 7 4-2 4 7 6-3 4 3 6-5 2 1 6-7 1-2 5-9 3-8-3-3-5-7-1 1-6-5-2 3-6-3-4 7-6-2-4 7-4-1-4 5-3Z" fill="url(#birch)"/>
+  <path d="m32 3 0 59-8-3-3-5-7-1 1-6-5-2 3-6-3-4 7-6-2-4 7-4-1-4 5-3Z" fill="#fef9c3" opacity=".2"/>
+  <path d="M32 14v47l-3 8m3-41-7-8m7 17 12-11M32 45 20 33m12 20 15-14M32 57 21 47" stroke="#854d0e" stroke-opacity=".45" stroke-width="1.3" stroke-linecap="round"/>
+</svg>
