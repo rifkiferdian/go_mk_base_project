@@ -2,6 +2,15 @@
 .env
 .env.*
 !.env.example
+
+# Skill agen yang dipasang lokal di proyek.
+/.agents/skills/
+/skills-lock.json
+
+# Laporan audit lokal.
+/security-audits/
+/security-audit-reports/
+
 # Dependency frontend; lockfile tetap masuk Git.
 /node_modules/
 # Hasil build Go dan file sementara Air; .air.toml tetap masuk Git.
@@ -25,12 +34,15 @@
 # File unggahan runtime.
 /storage/uploads/*
 /storage/backups/
+/backups/
 !/storage/uploads/.gitkeep
 # Log aplikasi dan tooling.
 *.log
 
 # File lokal editor dan sistem operasi.
 /.idea/
+/.vscode/
+*.code-workspace
 *.swp
 *.swo
 .DS_Store
