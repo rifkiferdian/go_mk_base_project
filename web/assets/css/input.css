@@ -77,8 +77,10 @@ body:has(dialog[open]) {
 .fa-solid[class~="size-[19px]"] { font-size: 19px; }
 .fa-solid[class~="size-[22px]"] { font-size: 22px; }
 
-/* Orange scrollbar makes overflow visible on short screens. */
+/* Keep the scrollbar at the sidebar edge, outside the menu's content width. */
 .app-sidebar-nav {
+  margin-right: -16px;
+  padding-right: 10px;
   scrollbar-width: thin;
   scrollbar-color: #fb923c #fff7ed;
   overscroll-behavior: contain;
