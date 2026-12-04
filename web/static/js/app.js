@@ -1,3 +1,29 @@
+document.querySelectorAll(".report-period-input").forEach(input => {
+  input.title = "Klik untuk memilih bulan dan tahun";
+  const selection = input.form?.querySelector("[data-period-selection]");
+  const updateSelection = () => {
+    if (!selection) return;
+    const match = /^(\d{4})-(\d{2})$/.exec(input.value);
+    if (!match || Number(match[2]) < 1 || Number(match[2]) > 12) {
+      selection.textContent = "Pilih bulan laporan";
+      return;
+    }
+    const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    selection.textContent = `Bulan dipilih: ${months[Number(match[2]) - 1]} ${match[1]}`;
+  };
+  input.addEventListener("input", updateSelection);
+  input.addEventListener("change", updateSelection);
+  updateSelection();
+  input.addEventListener("click", () => {
+    if (typeof input.showPicker !== "function") return;
+    try {
+      input.showPicker();
+    } catch {
+      // Keep native month entry available when the browser blocks the picker.
+    }
+  });
+});
+
 document.querySelectorAll("[data-history-back]").forEach(link => {
   link.addEventListener("click", event => {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -972,6 +998,18 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   const mobileEmpty = mobileList?.querySelector("[data-filter-empty]");
   let pageSize = 25;
   let currentPage = 1;
+  let showAllRows = filter.dataset.showAll === "true";
+  const showAllControl = filter.querySelector("[data-filter-show-all]");
+  if (showAllControl && showAllRows) {
+    showAllControl.setAttribute("aria-pressed", "true");
+    showAllControl.textContent = "Gunakan pagination";
+  }
+  showAllControl?.addEventListener("click", () => {
+    showAllRows = !showAllRows;
+    showAllControl.setAttribute("aria-pressed", String(showAllRows));
+    showAllControl.textContent = showAllRows ? "Gunakan pagination" : "Tampilkan semua data";
+    applyAccessFilter(true);
+  });
 
   const paginationTarget = filter.dataset.paginationTarget
     ? document.getElementById(filter.dataset.paginationTarget) : null;
@@ -1027,11 +1065,13 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   updateDependentExtra();
 
   function renderPagination(totalItems, totalPages) {
-    const start = totalItems === 0 ? 0 : ((currentPage - 1) * pageSize) + 1;
-    const end = Math.min(currentPage * pageSize, totalItems);
+    const start = totalItems === 0 ? 0 : showAllRows ? 1 : ((currentPage - 1) * pageSize) + 1;
+    const end = showAllRows ? totalItems : Math.min(currentPage * pageSize, totalItems);
     if (paginationInfo) paginationInfo.textContent = `Menampilkan ${start}–${end} dari ${totalItems} data`;
     if (!paginationButtons) return;
     paginationButtons.replaceChildren();
+    paginationButtons.hidden = showAllRows;
+    if (showAllRows) return;
 
     const makeButton = (label, page, options = {}) => {
       const button = document.createElement("button");
@@ -1087,10 +1127,10 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
       const matchesCompany = !company?.value || row.dataset.filterCompany === company.value;
       return matchesCompany && matchesStore && matchesQuestionGroup && matchesEmployment && matchesSearch && matchesGuard && matchesExtra && matchesDepartment && matchesStatus && matchesSupervisor;
     });
-    const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+    const totalPages = showAllRows ? 1 : Math.max(1, Math.ceil(filteredRows.length / pageSize));
     currentPage = Math.min(currentPage, totalPages);
     const pageStart = (currentPage - 1) * pageSize;
-    const pageRows = new Set(filteredRows.slice(pageStart, pageStart + pageSize));
+    const pageRows = new Set(showAllRows ? filteredRows : filteredRows.slice(pageStart, pageStart + pageSize));
     rows.forEach((row) => row.classList.toggle("hidden", !pageRows.has(row)));
     const visibleIndexes = new Set(rows.flatMap((row, index) => pageRows.has(row) ? [index] : []));
     mobileRows.forEach((row, index) => row.classList.toggle("hidden", !visibleIndexes.has(index)));

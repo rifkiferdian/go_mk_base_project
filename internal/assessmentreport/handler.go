@@ -75,6 +75,8 @@ func (h *Handler) Index(c *gin.Context) {
 		return
 	}
 	user, _ := auth.CurrentUser(c)
+	months := [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
+	monthlyPeriodLabel := months[int(parsed.Month())-1] + " " + strconv.Itoa(parsed.Year())
 	menus, err := h.navigation.Menus(c, user, "trainee-assessment-reports")
 	if err != nil {
 		c.Redirect(http.StatusSeeOther, "/errors/500")
@@ -91,7 +93,7 @@ func (h *Handler) Index(c *gin.Context) {
 		"UserName": user.Name, "UserInitials": reportInitials(user.Name), "StoreName": user.StoreName, "RoleName": user.RoleName,
 		"CSRFToken": token, "Menus": menus, "Report": report, "Filter": filter,
 		"Departments": departments, "Rubrics": rubrics,
-		"MonthlyFilter": monthlyFilter, "MonthlyResults": monthly, "MonthlyStores": stores, "MonthlyPositions": positions, "MonthlyExportURL": "/reports/trainee-assessments?" + exportQuery.Encode(),
+		"MonthlyFilter": monthlyFilter, "MonthlyPeriodLabel": monthlyPeriodLabel, "MonthlyResults": monthly, "MonthlyStores": stores, "MonthlyPositions": positions, "MonthlyExportURL": "/reports/trainee-assessments?" + exportQuery.Encode(),
 	})
 }
 

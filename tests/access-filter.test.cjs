@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-test('nested HRD filters resolve explicit table and filter/reset/paginate', () => {
+for (const defaultShowAll of [false, true]) {
+test(`nested HRD filters resolve table/filter/pagination (show all: ${defaultShowAll})`, () => {
   const element = () => ({
     value: '', textContent: '', options: [{ value: '' }], dataset: {}, listeners: {}, children: [],
     classList: { hidden: false, toggle(_, value) { this.hidden = value; } },
@@ -15,6 +16,7 @@ test('nested HRD filters resolve explicit table and filter/reset/paginate', () =
     insertAdjacentElement() {},
   });
   const controls = Object.fromEntries(['search','guard','store','extra','status','company','count','reset'].map(key => [key, element()]));
+  const showAll = element();
   const rows = Array.from({ length: 30 }, (_, i) => ({ ...element(), dataset: {
     filterSearch: `Staff ${i}`, filterGuard: i % 2 ? 'Kasir' : 'Security',
     filterCompany: String(i % 3), filterStore: i < 10 ? 'MK-1' : 'MK-2',
@@ -27,9 +29,9 @@ test('nested HRD filters resolve explicit table and filter/reset/paginate', () =
   const paginationButtons = element(), paginationInfo = element(), pageSize = element();
   pageSize.value = '25';
   const pagination = { ...element(), querySelector: selector => ({ '[data-pagination-buttons]': paginationButtons, '[data-pagination-info]': paginationInfo, '[data-page-size]': pageSize })[selector] ?? null };
-  const filter = { ...element(), dataset: { filterTarget: 'hrd-report-table', paginationTarget: 'report-pages' },
+  const filter = { ...element(), dataset: { filterTarget: 'hrd-report-table', paginationTarget: 'report-pages', showAll: String(defaultShowAll) },
     parentElement: { querySelector: () => null },
-    querySelector: selector => controls[selector.match(/data-filter-(\w+)/)?.[1]] ?? null };
+    querySelector: selector => selector === '[data-filter-show-all]' ? showAll : controls[selector.match(/data-filter-(\w+)/)?.[1]] ?? null };
   const document = {
     querySelectorAll: () => [filter], getElementById: id => id === 'hrd-report-table' ? table : id === 'report-pages' ? pagination : null,
     createElement: () => ({ ...element(), querySelector: () => element() }),
@@ -40,6 +42,12 @@ test('nested HRD filters resolve explicit table and filter/reset/paginate', () =
   vm.runInNewContext(source.slice(start, end), { document, URL, window: { location: { href: 'http://localhost/reports/hrd-assessments' } }, Option: function(text, value) { this.text = text; this.value = value; } });
   const visible = () => rows.filter(row => !row.classList.hidden).length;
   assert.equal(controls.count.textContent, '30 data');
+  if (defaultShowAll) {
+    assert.equal(visible(), 30);
+    assert.equal(paginationButtons.hidden, true);
+    assert.equal(showAll.textContent, 'Gunakan pagination');
+    showAll.listeners.click();
+  }
   assert.equal(visible(), 25);
   controls.company.value = '1'; controls.company.listeners.change(); assert.equal(visible(), 10);
   controls.store.value = 'MK-1'; controls.store.listeners.change(); assert.equal(visible(), 3);
@@ -67,4 +75,18 @@ test('nested HRD filters resolve explicit table and filter/reset/paginate', () =
   controls.reset.listeners.click();
   controls.extra.value = 'Dengan pelanggaran'; controls.extra.listeners.change(); assert.equal(visible(), 15);
   controls.reset.listeners.click(); assert.equal(controls.count.textContent, '30 data');
+  showAll.listeners.click();
+  assert.equal(visible(), 30);
+  assert.equal(paginationButtons.hidden, true);
+  assert.match(paginationInfo.textContent, /1.*30.*30/);
+  controls.search.value = 'Staff 29'; controls.search.listeners.input();
+  assert.equal(visible(), 1);
+  controls.status.value = 'unreviewed'; controls.status.listeners.change();
+  assert.equal(visible(), 0);
+  assert.match(paginationInfo.textContent, /0.*0.*0/);
+  controls.reset.listeners.click(); assert.equal(visible(), 30);
+  showAll.listeners.click();
+  assert.equal(visible(), 25);
+  assert.equal(paginationButtons.hidden, false);
 });
+}

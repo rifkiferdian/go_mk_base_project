@@ -12,24 +12,31 @@ import (
 
 func monthlyWorkbook(rows []RecentResult) ([]byte, error) {
 	var sheet strings.Builder
-	sheet.WriteString(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="11" width="24" customWidth="1"/></cols><sheetData>`)
+	sheet.WriteString(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="12" width="24" customWidth="1"/></cols><sheetData>`)
 	text := func(ref, value string) {
 		var safe bytes.Buffer
 		_ = xml.EscapeText(&safe, []byte(value))
 		fmt.Fprintf(&sheet, `<c r="%s" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>`, ref, safe.String())
 	}
 	sheet.WriteString(`<row r="1">`)
-	for i, h := range []string{"Nama", "NIP / NIK", "Jabatan", "Bagian", "Store", "Bulan Pelatihan", "Periode Soal", "Tanggal", "Penilai", "Rata-rata Nilai", "Kategori Hasil"} {
+	for i, h := range []string{"Nama", "NIP / NIK", "Jabatan", "Bagian", "Store", "Bulan Pelatihan", "Periode Soal", "Tanggal", "Penilai", "Rata-rata Nilai", "Kategori Hasil", "Status Penilaian"} {
 		text(fmt.Sprintf("%c1", 'A'+i), h)
 	}
 	sheet.WriteString(`</row>`)
 	for i, r := range rows {
 		n := i + 2
 		fmt.Fprintf(&sheet, `<row r="%d">`, n)
-		values := []string{r.EmployeeName, r.EmployeeNumber, r.PositionName, r.DepartmentName, r.StoreName, strconv.Itoa(r.TrainingMonth), r.PeriodName, r.AssessmentDate, r.AssessorName, "", r.Rating}
+		status, month := "Sudah dinilai", strconv.Itoa(r.TrainingMonth)
+		if r.Pending {
+			status, month = "Belum dinilai", ""
+			if r.Draft {
+				status = "Draft - belum final"
+			}
+		}
+		values := []string{r.EmployeeName, r.EmployeeNumber, r.PositionName, r.DepartmentName, r.StoreName, month, r.PeriodName, r.AssessmentDate, r.AssessorName, "", r.Rating, status}
 		for j, v := range values {
 			ref := fmt.Sprintf("%c%d", 'A'+j, n)
-			if j == 9 {
+			if j == 9 && !r.Pending {
 				fmt.Fprintf(&sheet, `<c r="%s"><v>%.2f</v></c>`, ref, r.AverageScore)
 			} else {
 				text(ref, v)
@@ -37,7 +44,7 @@ func monthlyWorkbook(rows []RecentResult) ([]byte, error) {
 		}
 		sheet.WriteString(`</row>`)
 	}
-	fmt.Fprintf(&sheet, `</sheetData><autoFilter ref="A1:K%d"/></worksheet>`, len(rows)+1)
+	fmt.Fprintf(&sheet, `</sheetData><autoFilter ref="A1:L%d"/></worksheet>`, len(rows)+1)
 	files := []struct{ name, body string }{
 		{"[Content_Types].xml", `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`},
 		{"_rels/.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},

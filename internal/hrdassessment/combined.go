@@ -185,5 +185,7 @@ func (h *Handler) Combined(c *gin.Context) {
 		c.Data(200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data)
 		return
 	}
-	h.render(c, "combined", gin.H{"Company": company, "Companies": companies, "Period": period, "Rows": report, "Count": len(report), "Ready": ready, "Total": rupiah(total), "Base": rupiah(appreciationBase), "NavigationKey": "combined-reports"})
+	months := [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
+	periodLabel := months[int(start.Month())-1] + " " + strconv.Itoa(start.Year())
+	h.render(c, "combined", gin.H{"Company": company, "Companies": companies, "Period": period, "PeriodLabel": periodLabel, "Rows": report, "Count": len(report), "Ready": ready, "Total": rupiah(total), "Base": rupiah(appreciationBase), "NavigationKey": "combined-reports"})
 }

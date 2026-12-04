@@ -24,6 +24,8 @@ type Performance struct {
 }
 
 type RecentResult struct {
+	Pending        bool
+	Draft          bool
 	EmployeeName   string
 	EmployeeNumber string
 	PositionName   string

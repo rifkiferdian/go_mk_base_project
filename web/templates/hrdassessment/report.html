@@ -10,15 +10,40 @@
 </section>
 {{template "feedback" .}}
 <section class="hrd-report-stats grid grid-cols-2 gap-3 lg:grid-cols-4"><article class="rounded-2xl border border-slate-200 bg-white p-5"><span class="hrd-stat-icon bg-slate-100 text-slate-600"><i class="fa-solid fa-users" aria-hidden="true"></i></span><p class="text-xs text-slate-500">Staff dalam laporan</p><strong class="mt-2 block text-3xl text-slate-900">{{.Count}}</strong></article><article class="rounded-2xl border border-emerald-100 bg-emerald-50 p-5"><span class="hrd-stat-icon bg-emerald-100 text-emerald-600"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span><p class="text-xs text-emerald-700">Sudah diperiksa</p><strong class="mt-2 block text-3xl text-emerald-700">{{.Done}}</strong></article><article class="rounded-2xl border border-amber-100 bg-amber-50 p-5"><span class="hrd-stat-icon bg-amber-100 text-amber-600"><i class="fa-solid fa-clock" aria-hidden="true"></i></span><p class="text-xs text-amber-700">Belum selesai diperiksa</p><strong class="mt-2 block text-3xl text-amber-700">{{.Pending}}</strong></article><article class="rounded-2xl border border-orange-100 bg-orange-50 p-5"><span class="hrd-stat-icon bg-orange-100 text-orange-600"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span><p class="text-xs text-orange-700">Staff dengan pelanggaran</p><strong class="mt-2 block text-3xl text-orange-700">{{.Violating}}</strong><p class="mt-2 text-xs text-orange-600">{{.Sanctions}} staff memiliki sanksi</p></article></section>
-<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-  <div class="mb-5 flex items-center gap-3"><span class="grid size-9 place-items-center rounded-xl bg-orange-50 text-orange-600"><i class="fa-solid fa-sliders" aria-hidden="true"></i></span><div><h2 class="text-sm font-bold text-slate-800">Atur tampilan laporan</h2><p class="mt-1 text-xs text-slate-400">Pilih periode, kemudian persempit data staff yang ditampilkan.</p></div></div>
-  <form method="get" class="flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-4"><label class="text-[11px] font-bold text-slate-600">Periode laporan<input type="month" name="period" value="{{.Period}}" required class="mt-2 block w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-normal sm:w-60"></label><button class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-xs font-bold text-white hover:bg-slate-700"><i class="fa-solid fa-arrow-rotate-right" aria-hidden="true"></i>Tampilkan laporan</button></form>
-  <div data-access-filter data-filter-target="hrd-report-table" data-pagination-target="hrd-report-pagination" class="hrd-report-filters mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-    <label class="block text-[11px] font-bold text-slate-500">Cari karyawan<span class="relative mt-2 block"><i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-4 text-slate-400" aria-hidden="true"></i><input data-filter-search type="search" placeholder="Nama, NIK, bagian..." aria-label="Cari staff dalam laporan" class="w-full rounded-xl border border-slate-200 py-3 pl-9 pr-3 text-sm font-normal"></span></label>
-    <label class="block text-[11px] font-bold text-slate-500">Store<select data-filter-store aria-label="Filter store" class="mt-2 w-full font-normal rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm"><option value="">Semua store</option></select></label><label class="block text-[11px] font-bold text-slate-500">Jabatan<select data-filter-guard aria-label="Filter jabatan" class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-normal"><option value="">Semua jabatan</option></select></label>
-    <label class="block text-[11px] font-bold text-slate-500">Status pemeriksaan<select data-filter-status aria-label="Status pemeriksaan" class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-normal"><option value="">Semua pemeriksaan</option><option value="unreviewed">Belum diperiksa</option><option value="draft">Draft</option><option value="final">Sudah diperiksa</option></select></label>
-    <label class="block text-[11px] font-bold text-slate-500">Hasil penilaian<select data-filter-extra aria-label="Filter pelanggaran" class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-normal"><option value="">Semua hasil</option><option value="Dengan pelanggaran">Dengan pelanggaran</option><option value="Tanpa temuan tercatat">Tanpa temuan tercatat</option></select></label>
-    <div class="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 sm:col-span-2 xl:col-span-5"><span data-filter-count class="text-xs text-slate-500"></span><button type="button" data-filter-reset class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-500 hover:bg-orange-50 hover:text-orange-600"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>Reset filter</button></div>
+<section data-access-filter data-filter-target="hrd-report-table" data-pagination-target="hrd-report-pagination" class="hrd-report-filters rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Filter laporan umum">
+  <div class="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+    <h2 class="text-sm font-bold text-slate-800">Filter laporan</h2>
+    <form method="get" class="flex w-full items-end gap-2 sm:w-auto">
+      <div class="min-w-0 flex-1 sm:w-52 sm:flex-none">
+        <label for="hrd-report-period" class="mb-1.5 block text-[11px] font-semibold text-slate-500">Periode laporan</label>
+        <input id="hrd-report-period" type="month" name="period" value="{{.Period}}" required class="report-period-input h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
+      </div>
+      <button type="submit" class="h-10 shrink-0 rounded-lg bg-orange-500 px-4 text-xs font-bold text-white transition hover:bg-orange-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">Terapkan</button>
+    </form>
+  </div>
+  <div class="grid grid-cols-2 gap-3 px-4 py-4 sm:px-5 xl:grid-cols-6">
+    <label class="col-span-2 block min-w-0 text-[11px] font-semibold text-slate-500">Cari karyawan
+      <span class="relative mt-1.5 block"><i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-3.5 text-xs text-slate-400" aria-hidden="true"></i><input data-filter-search type="search" placeholder="Nama, NIK, atau bagian..." aria-label="Cari staff dalam laporan" class="h-10 w-full rounded-lg border border-slate-200 bg-slate-50/60 pl-9 pr-3 text-xs font-normal text-slate-700"></span>
+    </label>
+    <label class="block min-w-0 text-[11px] font-semibold text-slate-500">Store
+      <select data-filter-store aria-label="Filter store" class="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal text-slate-700"><option value="">Semua store</option></select>
+    </label>
+    <label class="block min-w-0 text-[11px] font-semibold text-slate-500">Jabatan
+      <select data-filter-guard aria-label="Filter jabatan" class="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal text-slate-700"><option value="">Semua jabatan</option></select>
+    </label>
+    <label class="block min-w-0 text-[11px] font-semibold text-slate-500">Pemeriksaan
+      <select data-filter-status aria-label="Status pemeriksaan" class="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal text-slate-700"><option value="">Semua status</option><option value="unreviewed">Belum diperiksa</option><option value="draft">Draft</option><option value="final">Sudah diperiksa</option></select>
+    </label>
+    <label class="block min-w-0 text-[11px] font-semibold text-slate-500">Hasil penilaian
+      <select data-filter-extra aria-label="Filter pelanggaran" class="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal text-slate-700"><option value="">Semua hasil</option><option value="Dengan pelanggaran">Dengan pelanggaran</option><option value="Tanpa temuan tercatat">Tanpa temuan tercatat</option></select>
+    </label>
+  </div>
+  <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:px-5">
+    <span data-filter-count aria-live="polite" class="text-xs font-medium text-slate-500"></span>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" data-filter-reset class="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-100"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>Reset</button>
+      <button type="button" data-filter-show-all aria-pressed="false" class="inline-flex h-9 items-center justify-center rounded-lg border border-orange-200 bg-orange-50 px-3 text-xs font-bold text-orange-700 transition hover:bg-orange-100">Tampilkan semua data</button>
+    </div>
   </div>
 </section>
 <div class="rounded-xl border border-blue-100 bg-blue-50 p-4 text-xs leading-6 text-blue-800">Nilai awal 0% berlaku untuk kategori tanpa temuan. Status <strong>Belum diperiksa</strong> atau <strong>Draft</strong> berarti hasil belum final. Jika ada beberapa pelanggaran, persentase ditampilkan per kategori dan belum dijumlahkan. Sanksi ditampilkan terpisah.</div>

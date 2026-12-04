@@ -40,9 +40,59 @@
   <section class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center"><span class="mx-auto grid size-14 place-items-center rounded-2xl bg-orange-50 text-xl text-orange-500"><i class="fa-solid fa-chart-pie"></i></span><h2 class="mt-4 font-bold text-slate-800">Belum ada data laporan</h2><p class="mt-2 text-sm text-slate-500">Laporan akan tampil setelah penilaian trainee diajukan.</p><a href="/assessments/new" class="mt-5 inline-block rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-bold text-white">Input penilaian</a></section>
   {{end}}
 <section id="monthly-special-report" data-filter-table class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-<div class="space-y-4 border-b border-slate-100 p-5"><div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-base font-bold">Laporan penilaian per bulan</h2><p class="mt-1 text-xs text-slate-500">Seluruh hasil penilaian khusus final pada bulan pilihan.</p></div><a href="{{.MonthlyExportURL}}" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"><i class="fa-solid fa-file-excel" aria-hidden="true"></i>Export Excel</a></div>
-<form method="get" action="/reports/trainee-assessments#monthly-special-report" class="flex flex-wrap items-center gap-2"><input type="hidden" name="department_id" value="{{.Filter.DepartmentID}}"><input type="hidden" name="rubric_id" value="{{.Filter.RubricID}}"><input type="month" name="period" required aria-label="Bulan laporan" value="{{.MonthlyFilter.Period}}" class="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs"><select name="store_id" aria-label="Filter store laporan bulanan" class="h-10 w-36 rounded-xl border border-slate-200 bg-white px-3 text-xs"><option value="">Semua store</option>{{range .MonthlyStores}}<option value="{{.ID}}" {{if eq .ID $.MonthlyFilter.StoreID}}selected{{end}}>{{.Name}}</option>{{end}}</select><select name="position_id" aria-label="Filter jabatan laporan bulanan" class="h-10 w-48 rounded-xl border border-slate-200 bg-white px-3 text-xs"><option value="">Semua jabatan</option>{{range .MonthlyPositions}}<option value="{{.ID}}" {{if eq .ID $.MonthlyFilter.PositionID}}selected{{end}}>{{.Name}}</option>{{end}}</select><input type="search" name="search" value="{{.MonthlyFilter.Search}}" aria-label="Cari nama atau NIP" placeholder="Cari nama atau NIP / NIK..." class="h-10 min-w-44 flex-1 rounded-xl border border-slate-200 px-3 text-xs"><button class="h-10 rounded-xl bg-orange-500 px-4 text-xs font-bold text-white">Tampilkan</button><a href="/reports/trainee-assessments?period={{.MonthlyFilter.Period}}&amp;department_id={{.Filter.DepartmentID}}&amp;rubric_id={{.Filter.RubricID}}#monthly-special-report" class="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-orange-600">Reset</a></form>
-<div data-access-filter data-filter-target="monthly-special-report" class="flex items-center justify-between text-xs text-slate-400"><span>Periode: {{.MonthlyFilter.Period}}</span><span data-filter-count></span></div></div><div class="overflow-x-auto"><table class="w-full min-w-[960px] text-left text-xs"><thead class="bg-slate-50 uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">No.</th><th class="px-4 py-3">Trainee</th><th class="px-4 py-3">Penempatan</th><th class="px-4 py-3">Bulan / Periode</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Penilai</th><th class="px-5 py-3 text-right">Hasil</th></tr></thead><tbody class="divide-y divide-slate-100">{{range $i, $x := .MonthlyResults}}<tr data-filter-row class="hover:bg-orange-50/30"><td class="px-5 py-3 text-slate-400"><span data-row-number>{{addOne $i}}</span></td><td class="px-4 py-3"><strong class="block text-slate-800">{{$x.EmployeeName}}</strong><small class="text-slate-400">{{$x.EmployeeNumber}} · {{$x.PositionName}}</small></td><td class="px-4 py-3"><strong class="block text-slate-700">{{$x.DepartmentName}}</strong><small class="text-slate-400">{{$x.StoreName}}</small></td><td class="px-4 py-3"><strong class="block">Bulan {{$x.TrainingMonth}}</strong><small class="text-slate-400">{{$x.PeriodName}}</small></td><td class="px-4 py-3">{{$x.AssessmentDate}}</td><td class="px-4 py-3">{{$x.AssessorName}}</td><td class="px-5 py-3 text-right"><strong class="block text-base text-orange-600">{{printf "%.2f" $x.AverageScore}}</strong><small class="text-slate-500">{{$x.Rating}}</small></td></tr>{{else}}<tr><td colspan="7" class="px-5 py-10 text-center text-sm text-slate-400">Tidak ada penilaian sesuai filter.</td></tr>{{end}}</tbody></table></div></section>
+<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
+  <div><h2 class="text-sm font-bold text-slate-800">Rekap staff · {{.MonthlyPeriodLabel}}</h2><p class="mt-1 text-xs text-slate-500">Seluruh staf aktif sesuai filter dan akses toko, termasuk yang belum dinilai. Draft belum dianggap selesai.</p></div>
+  <a href="{{.MonthlyExportURL}}" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"><i class="fa-solid fa-file-excel" aria-hidden="true"></i>Export Excel</a>
+</div>
+<div data-access-filter data-filter-target="monthly-special-report" data-show-all="true" class="hrd-report-filters border-b border-slate-100">
+  <form method="get" action="/reports/trainee-assessments#monthly-special-report">
+    <input type="hidden" name="department_id" value="{{.Filter.DepartmentID}}">
+    <input type="hidden" name="rubric_id" value="{{.Filter.RubricID}}">
+    <div class="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+      <h3 class="text-sm font-bold text-slate-800">Filter laporan</h3>
+      <div class="flex w-full items-end gap-2 sm:w-auto">
+        <div class="min-w-0 flex-1 sm:w-52 sm:flex-none">
+          <label for="special-report-period" class="mb-1.5 block text-[11px] font-semibold text-slate-500">Periode laporan</label>
+          <input id="special-report-period" type="month" name="period" required value="{{.MonthlyFilter.Period}}" class="report-period-input h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
+        </div>
+        <button type="submit" class="h-10 shrink-0 rounded-lg bg-orange-500 px-4 text-xs font-bold text-white transition hover:bg-orange-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">Terapkan</button>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 gap-3 px-4 py-4 sm:px-5 xl:grid-cols-5">
+      <label class="col-span-2 block min-w-0 text-[11px] font-semibold text-slate-500">Cari karyawan
+        <span class="relative mt-1.5 block"><i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-3.5 text-xs text-slate-400" aria-hidden="true"></i><input type="search" name="search" value="{{.MonthlyFilter.Search}}" aria-label="Cari nama atau NIP" placeholder="Nama, NIP, atau NIK..." class="h-10 w-full rounded-lg border border-slate-200 bg-slate-50/60 pl-9 pr-3 text-xs font-normal text-slate-700"></span>
+      </label>
+      <label class="block min-w-0 text-[11px] font-semibold text-slate-500">Store
+        <select name="store_id" aria-label="Filter store laporan bulanan" class="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal text-slate-700"><option value="">Semua store</option>{{range .MonthlyStores}}<option value="{{.ID}}" {{if eq .ID $.MonthlyFilter.StoreID}}selected{{end}}>{{.Name}}</option>{{end}}</select>
+      </label>
+      <label class="block min-w-0 text-[11px] font-semibold text-slate-500">Jabatan
+        <select name="position_id" aria-label="Filter jabatan laporan bulanan" class="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal text-slate-700"><option value="">Semua jabatan</option>{{range .MonthlyPositions}}<option value="{{.ID}}" {{if eq .ID $.MonthlyFilter.PositionID}}selected{{end}}>{{.Name}}</option>{{end}}</select>
+      </label>
+      <label class="block min-w-0 text-[11px] font-semibold text-slate-500">Status penilaian
+        <select data-filter-status aria-label="Filter status penilaian khusus" class="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-normal text-slate-700"><option value="">Semua status</option><option value="unreviewed">Belum dinilai</option><option value="draft">Draft</option><option value="final">Sudah dinilai</option></select>
+      </label>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 sm:px-5">
+      <span data-filter-count aria-live="polite" class="text-xs font-medium text-slate-500"></span>
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="/reports/trainee-assessments?period={{.MonthlyFilter.Period}}&amp;department_id={{.Filter.DepartmentID}}&amp;rubric_id={{.Filter.RubricID}}#monthly-special-report" class="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-100"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>Reset</a>
+        <button type="button" data-filter-show-all aria-pressed="false" class="inline-flex h-9 items-center justify-center rounded-lg border border-orange-200 bg-orange-50 px-3 text-xs font-bold text-orange-700 transition hover:bg-orange-100">Tampilkan semua data</button>
+      </div>
+    </div>
+  </form>
+</div><div class="overflow-x-auto"><table class="w-full min-w-[960px] text-left text-xs"><thead class="bg-slate-50 uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">No.</th><th class="px-4 py-3">Trainee</th><th class="px-4 py-3">Penempatan</th><th class="px-4 py-3">Bulan / Periode</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Penilai</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">Hasil</th></tr></thead><tbody class="divide-y divide-slate-100">{{range $i, $x := .MonthlyResults}}
+<tr data-filter-row data-filter-status="{{if $x.Pending}}{{if $x.Draft}}draft{{else}}unreviewed{{end}}{{else}}final{{end}}" class="hover:bg-orange-50/30">
+  <td class="px-5 py-3 text-slate-400"><span data-row-number>{{addOne $i}}</span></td>
+  <td class="px-4 py-3"><strong class="block text-slate-800">{{$x.EmployeeName}}</strong><small class="text-slate-400">{{$x.EmployeeNumber}} · {{$x.PositionName}}</small></td>
+  <td class="px-4 py-3"><strong class="block text-slate-700">{{$x.DepartmentName}}</strong><small class="text-slate-400">{{$x.StoreName}}</small></td>
+  <td class="px-4 py-3">{{if $x.Pending}}<span class="text-slate-400">—</span>{{else}}<strong class="block">Bulan {{$x.TrainingMonth}}</strong><small class="text-slate-400">{{$x.PeriodName}}</small>{{end}}</td>
+  <td class="px-4 py-3">{{if $x.Pending}}<span class="text-slate-400">—</span>{{else}}{{$x.AssessmentDate}}{{end}}</td>
+  <td class="px-4 py-3">{{if $x.Pending}}<span class="text-slate-400">—</span>{{else}}{{$x.AssessorName}}{{end}}</td>
+  <td class="px-4 py-3">{{if $x.Pending}}{{if $x.Draft}}<span class="inline-block whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700">Draft</span>{{else}}<span class="inline-block whitespace-nowrap rounded-full bg-orange-50 px-2.5 py-1 text-[10px] font-bold text-orange-700">Belum dinilai</span>{{end}}{{else}}<span class="inline-block whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">Sudah dinilai</span>{{end}}</td>
+  <td class="px-5 py-3 text-right">{{if $x.Pending}}<strong class="text-base text-slate-400">—</strong>{{if $x.Draft}}<small class="block text-amber-600">Belum final</small>{{end}}{{else}}<strong class="block text-base text-orange-600">{{printf "%.2f" $x.AverageScore}}</strong><small class="text-slate-500">{{$x.Rating}}</small>{{end}}</td>
+</tr>
+{{else}}<tr><td colspan="8" class="px-5 py-10 text-center text-sm text-slate-400">Tidak ada karyawan sesuai filter.</td></tr>{{end}}
+<tr data-filter-empty class="hidden"><td colspan="8" class="px-5 py-10 text-center text-sm text-slate-400">Tidak ada karyawan yang sesuai status penilaian.</td></tr></tbody></table></div></section>
 </main>{{template "appFooter" .}}</div></div>
 <script>
 (() => {
