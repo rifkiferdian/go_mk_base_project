@@ -983,6 +983,7 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   const status = filter.querySelector("[data-filter-status]");
   const employment = filter.querySelector("[data-filter-employment]");
   const company = filter.querySelector("[data-filter-company]");
+  const role = filter.querySelector("[data-filter-role]");
   const questionGroup = filter.querySelector("[data-filter-question-group]");
   if (questionGroup) {
     const selectedGroup = new URLSearchParams(window.location.search).get("group_id");
@@ -1125,7 +1126,8 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
       const matchesEmployment = !employment?.value || row.dataset.filterEmployment === employment.value;
       const matchesQuestionGroup = !questionGroup?.value || row.dataset.filterQuestionGroup === questionGroup.value;
       const matchesCompany = !company?.value || row.dataset.filterCompany === company.value;
-      return matchesCompany && matchesStore && matchesQuestionGroup && matchesEmployment && matchesSearch && matchesGuard && matchesExtra && matchesDepartment && matchesStatus && matchesSupervisor;
+      const matchesRole = !role?.value || (row.dataset.filterRole ?? "").split(",").some(name => name.trim() === role.value);
+      return matchesRole && matchesCompany && matchesStore && matchesQuestionGroup && matchesEmployment && matchesSearch && matchesGuard && matchesExtra && matchesDepartment && matchesStatus && matchesSupervisor;
     });
     const totalPages = showAllRows ? 1 : Math.max(1, Math.ceil(filteredRows.length / pageSize));
     currentPage = Math.min(currentPage, totalPages);
@@ -1174,10 +1176,11 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   });
   employment?.addEventListener("change", () => applyAccessFilter(true));
   company?.addEventListener("change", () => applyAccessFilter(true));
+  role?.addEventListener("change", () => applyAccessFilter(true));
   status?.addEventListener("change", () => applyAccessFilter(true));
   supervisor?.addEventListener(supervisor.matches("select") ? "change" : "input", () => applyAccessFilter(true));
   filter.querySelector("[data-filter-reset]")?.addEventListener("click", () => {
-    [search, guard, store, extra, department, status, employment, company, supervisor, questionGroup].forEach(control => {
+    [search, guard, store, extra, department, status, employment, company, role, supervisor, questionGroup].forEach(control => {
       if (control) control.value = "";
     });
     updateDependentExtra();

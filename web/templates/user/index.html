@@ -18,16 +18,18 @@
 
       {{template "feedback" .}}<div hidden data-employee-directory>{{range .Employees}}<span data-employee-number="{{.Number}}" data-employee-name="{{.Name}}"></span>{{end}}</div>
 
-      <div data-access-filter class="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
+      <div data-access-filter class="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-center">
         <label class="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-slate-200 px-4 py-2.5 text-slate-400"><i class="fa-solid fa-magnifying-glass size-4 shrink-0" aria-hidden="true"></i><input data-filter-search type="search" class="min-w-0 flex-1 text-sm text-slate-700 outline-none placeholder:text-slate-400" placeholder="Cari nama, username, email, store, atau role..."></label>
-        <select data-filter-guard class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-600 outline-none focus:border-orange-400"><option value="">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select>
+        <select data-filter-role aria-label="Filter role pengguna" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-600 outline-none focus:border-orange-400"><option value="">Semua role</option>{{range .Roles}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select>
+        <select data-filter-guard aria-label="Filter status pengguna" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-600 outline-none focus:border-orange-400"><option value="">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select>
+        <button type="button" data-filter-reset class="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-500 hover:bg-slate-100"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i>Reset</button>
         <span data-filter-count class="whitespace-nowrap px-2 text-xs font-semibold text-slate-500"></span>
       </div>
 
       <section data-filter-table class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div class="overflow-x-auto"><table class="w-full min-w-[1100px] text-left text-sm">
         <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500"><tr><th class="w-16 px-5 py-3 text-center">No.</th><th class="px-4 py-3">User</th><th class="px-4 py-3">Kontak</th><th class="px-4 py-3">Store utama</th><th class="px-4 py-3">Role</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Login terakhir</th><th class="px-5 py-3 text-right">Aksi</th></tr></thead>
         <tbody class="user-numbered-rows divide-y divide-slate-100">
-          {{range .Users}}<tr data-filter-row data-filter-search="{{.Name}} {{.Username}} {{.EmployeeNumber}} {{.Email}} {{.Phone}} {{.StoreName}} {{.RoleNames}}" data-filter-guard="{{.Status}}" class="hover:bg-orange-50/30">
+          {{range .Users}}<tr data-filter-row data-filter-search="{{.Name}} {{.Username}} {{.EmployeeNumber}} {{.Email}} {{.Phone}} {{.StoreName}} {{.RoleNames}}" data-filter-role="{{.RoleNames}}" data-filter-guard="{{.Status}}" class="hover:bg-orange-50/30">
             <td class="px-5 py-2.5 text-center"><span data-row-number class="inline-grid size-7 place-items-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600"></span></td>
             <td class="px-4 py-2.5"><div class="flex items-center gap-3"><span class="grid size-9 shrink-0 place-items-center rounded-xl bg-orange-100 text-xs font-bold uppercase text-orange-700">{{printf "%.1s" .Name}}</span><span class="min-w-0"><strong class="block text-sm text-slate-800">{{.Name}}</strong><small class="mt-0.5 block text-xs text-slate-400">@{{.Username}}{{if .EmployeeNumber}} · {{.EmployeeNumber}}{{end}}</small></span></div></td>
             <td class="px-4 py-2.5"><span class="block text-xs text-slate-600">{{if .Email}}{{.Email}}{{else}}-{{end}}</span><small class="mt-1 block text-[11px] text-slate-400">{{if .Phone}}{{.Phone}}{{else}}Tanpa telepon{{end}}</small></td>

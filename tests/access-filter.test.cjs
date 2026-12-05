@@ -15,12 +15,13 @@ test(`nested HRD filters resolve table/filter/pagination (show all: ${defaultSho
     append(...items) { this.children.push(...items); }, replaceChildren() { this.children = []; },
     insertAdjacentElement() {},
   });
-  const controls = Object.fromEntries(['search','guard','store','extra','status','company','count','reset'].map(key => [key, element()]));
+  const controls = Object.fromEntries(['search','guard','store','extra','status','company','role','count','reset'].map(key => [key, element()]));
   const showAll = element();
   const rows = Array.from({ length: 30 }, (_, i) => ({ ...element(), dataset: {
     filterSearch: `Staff ${i}`, filterGuard: i % 2 ? 'Kasir' : 'Security',
     filterCompany: String(i % 3), filterStore: i < 10 ? 'MK-1' : 'MK-2',
     filterStatus: i % 2 ? 'final' : 'unreviewed', filterExtra: i % 2 ? 'Dengan pelanggaran' : 'Tanpa temuan tercatat',
+    filterRole: i === 0 ? 'supervisor, hrd' : i === 2 ? 'supervisor-assistant' : i % 2 ? 'manager' : 'supervisor',
   } }));
   const empty = element();
   const exportLink = { href: 'http://localhost/reports/hrd-assessments?period=2026-12&export=excel' };
@@ -88,5 +89,18 @@ test(`nested HRD filters resolve table/filter/pagination (show all: ${defaultSho
   showAll.listeners.click();
   assert.equal(visible(), 25);
   assert.equal(paginationButtons.hidden, false);
+  controls.role.value = 'supervisor'; controls.role.listeners.change();
+  assert.equal(visible(), 14);
+  controls.store.value = 'MK-1'; controls.store.listeners.change();
+  assert.equal(visible(), 4);
+  controls.search.value = 'Staff 0'; controls.search.listeners.input();
+  assert.equal(visible(), 1);
+  controls.reset.listeners.click();
+  assert.equal(controls.role.value, '');
+  assert.equal(visible(), 25);
+  controls.role.value = 'hrd'; controls.role.listeners.change();
+  assert.equal(visible(), 1);
+  controls.role.value = 'supervisor-assistant'; controls.role.listeners.change();
+  assert.equal(visible(), 1);
 });
 }
