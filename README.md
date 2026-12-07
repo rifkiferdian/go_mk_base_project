@@ -84,14 +84,15 @@ Project tidak menjalankan migrasi secara otomatis. Ada dua cara menyiapkan datab
 
 ### Opsi 1: SQL starter
 
-Opsi ini paling cepat untuk project baru karena schema dan seluruh data awal sudah digabungkan dalam [`database/mksiaga_starter.sql`](database/mksiaga_starter.sql).
+Opsi ini paling cepat untuk project baru karena schema lengkap sampai migrasi `000024` dan master aplikasi sudah digabungkan dalam [`database/mksiaga_starter.sql`](database/mksiaga_starter.sql).
 
 ```powershell
 & 'C:\xampp8.2.12\mysql\bin\mysql.exe' -u root -e "CREATE DATABASE mksiaga_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
-Get-Content -Raw database/mksiaga_starter.sql |
-  & 'C:\xampp8.2.12\mysql\bin\mysql.exe' -u root mksiaga_dev
+& 'C:\xampp8.2.12\mysql\bin\mysql.exe' --default-character-set=utf8mb4 -u root mksiaga_dev -e "source database/mksiaga_starter.sql"
 ```
+
+Gunakan starter hanya pada database baru yang kosong. Data karyawan dan hasil penilaian tidak disertakan. Setelah impor, jangan menjalankan ulang migrasi `000001` sampai `000024` atau seluruh seed historis. Rincian isi dan pemeriksaan starter tersedia di [`database/README.md`](database/README.md).
 
 Data awal menyediakan akun development berikut:
 
@@ -102,32 +103,15 @@ Password: qweqwe
 
 Ganti password segera jika database digunakan di luar komputer development. Data sesi perangkat tidak disertakan dalam SQL starter.
 
-### Opsi 2: migrasi dan seed terpisah
+### Opsi 2: memperbarui database yang sudah ada
 
-Jalankan migrasi sesuai nomor urut:
+Backup database, lalu jalankan hanya migrasi bernomor yang belum diterapkan beserta seed baru yang dibutuhkan modul tersebut. Versi saat ini sampai migrasi `000024`. Jangan mengimpor SQL starter ke database yang sudah berisi data.
 
-```powershell
-Get-Content -Raw migrations/000001_create_identity_and_access.up.sql |
-  & 'C:\xampp8.2.12\mysql\bin\mysql.exe' -u root mksiaga_dev
-
-Get-Content -Raw migrations/000002_create_user_sessions.up.sql |
-  & 'C:\xampp8.2.12\mysql\bin\mysql.exe' -u root mksiaga_dev
-```
-
-Kemudian jalankan seed sesuai nomor urut:
-
-```powershell
-Get-ChildItem seeds/*.sql | Sort-Object Name | ForEach-Object {
-  Get-Content -Raw $_.FullName |
-    & 'C:\xampp8.2.12\mysql\bin\mysql.exe' -u root mksiaga_dev
-}
-```
-
-Seed development bersifat idempotent. Menjalankan ulang seed superadmin akan mengembalikan password akun admin ke password development. Detail tiap migrasi tersedia di [`migrations/README.md`](migrations/README.md).
+Seed lama mengikuti schema pada saat pembuatannya; jangan menjalankan seluruh seed historis sekaligus pada schema terbaru. Untuk instalasi baru, gunakan SQL starter pada opsi 1. Detail migrasi tersedia di [`migrations/README.md`](migrations/README.md).
 
 Untuk membuat perubahan schema baru:
 
-1. Buat pasangan file bernomor berikutnya, misalnya `000003_create_incidents.up.sql` dan `000003_create_incidents.down.sql`.
+1. Buat pasangan file bernomor berikutnya, misalnya `000025_create_incidents.up.sql` dan `000025_create_incidents.down.sql`.
 2. Tulis perubahan maju pada file `.up.sql` dan rollback pada `.down.sql`.
 3. Uji keduanya pada database development kosong.
 4. Tambahkan seed terpisah jika modul memerlukan data awal.
@@ -281,7 +265,7 @@ Backup database sebelum menjalankan migrasi:
 & 'C:\xampp8.2.12\mysql\bin\mysqldump.exe' -u root -p --result-file=backup.sql nama_database
 ```
 
-Jalankan hanya migrasi `.up.sql` yang belum pernah diterapkan. Untuk instalasi baru, gunakan SQL starter atau seluruh migrasi dan seed secara berurutan.
+Jalankan hanya migrasi `.up.sql` yang belum pernah diterapkan. Untuk instalasi baru, gunakan SQL starter lengkap. Jangan menjalankan ulang migrasi dan seed historis setelah mengimpor starter.
 
 ### 3. Build aplikasi
 
