@@ -9,8 +9,10 @@ import (
 	"mksiaga/internal/navigation"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Handler struct {
@@ -23,16 +25,8 @@ func NewHandler(a string, s *Service, n *navigation.Service) *Handler { return &
 func (h *Handler) Index(c *gin.Context) {
 	u, _ := auth.CurrentUser(c)
 	uid, _ := strconv.ParseUint(u.ID, 10, 64)
-	month, _ := strconv.Atoi(c.Query("month"))
-	year, _ := strconv.Atoi(c.Query("year"))
-	if month < 1 || month > 12 {
-		month = 0
-	}
-	if year < 1 || year > 9999 {
-		year = 0
-	}
-	filter := ListFilter{Month: month, Year: year}
-	items, e := h.service.List(c, uid, u.RoleName, filter)
+	filter := monthlyFilter(c.Query("month"), c.Query("year"), time.Now())
+	items, e := h.service.Monthly(c, uid, u.RoleName, filter)
 	if e != nil {
 		h.fail(c, e)
 		return
@@ -42,15 +36,30 @@ func (h *Handler) Index(c *gin.Context) {
 		h.fail(c, e)
 		return
 	}
-	draft, final := 0, 0
+	for _, year := range []int{filter.Year, time.Now().In(time.FixedZone("WIB", 25200)).Year()} {
+		found := false
+		for _, existing := range years {
+			found = found || year == existing
+		}
+		if !found {
+			years = append(years, year)
+		}
+	}
+	sort.Sort(sort.Reverse(sort.IntSlice(years)))
+	canInput, e := h.service.repository.canCreate(c, u.UserStoreID, allAccess(u.RoleName))
+	if e != nil {
+		h.fail(c, e)
+		return
+	}
+	pending, final := 0, 0
 	for _, x := range items {
 		if x.Status == "final" {
 			final++
 		} else {
-			draft++
+			pending++
 		}
 	}
-	h.render(c, "trainee_assessment/index.html", gin.H{"Title": "Penilaian Trainee", "Assessments": items, "AssessmentCount": len(items), "DraftCount": draft, "FinalCount": final, "Filter": filter, "Years": years})
+	h.render(c, "trainee_assessment/index.html", gin.H{"Title": "Penilaian Trainee", "Assessments": items, "AssessmentCount": len(items), "PendingCount": pending, "FinalCount": final, "Filter": filter, "Years": years, "CanInput": canInput})
 }
 func (h *Handler) New(c *gin.Context) { h.form(c, 0) }
 func (h *Handler) Edit(c *gin.Context) {
@@ -73,7 +82,22 @@ func (h *Handler) form(c *gin.Context, id uint64) {
 		h.fail(c, e)
 		return
 	}
-	h.render(c, "trainee_assessment/form.html", gin.H{"Title": map[bool]string{true: "Edit Penilaian", false: "Input Penilaian"}[f.Editing], "Form": f})
+	if id == 0 {
+		eid, err := strconv.ParseUint(c.Query("employee_id"), 10, 64)
+		if c.Query("employee_id") != "" && (err != nil || eid == 0) {
+			h.redirect(c, "error", "invalid")
+			return
+		}
+		if err := prefillMonthlyForm(&f, eid, monthlyFilter(c.Query("month"), c.Query("year"), time.Now()), time.Now()); err != nil {
+			h.redirect(c, "error", "not-found")
+			return
+		}
+	}
+	backURL := "/assessments"
+	if date, err := time.Parse("2006-01-02", f.Assessment.AssessmentDate); err == nil {
+		backURL += "?" + url.Values{"month": {strconv.Itoa(int(date.Month()))}, "year": {strconv.Itoa(date.Year())}}.Encode()
+	}
+	h.render(c, "trainee_assessment/form.html", gin.H{"Title": map[bool]string{true: "Edit Penilaian", false: "Input Penilaian"}[f.Editing], "Form": f, "BackURL": backURL})
 }
 func (h *Handler) Create(c *gin.Context) {
 	u, _ := auth.CurrentUser(c)
@@ -191,7 +215,12 @@ func (h *Handler) result(c *gin.Context, e error, success string) {
 	h.redirect(c, "error", code)
 }
 func (h *Handler) redirect(c *gin.Context, k, v string) {
-	c.Redirect(http.StatusSeeOther, "/assessments?"+k+"="+url.QueryEscape(v))
+	values := url.Values{k: {v}}
+	if date, err := time.Parse("2006-01-02", c.PostForm("assessment_date")); err == nil {
+		values.Set("month", strconv.Itoa(int(date.Month())))
+		values.Set("year", strconv.Itoa(date.Year()))
+	}
+	c.Redirect(http.StatusSeeOther, "/assessments?"+values.Encode())
 }
 func (h *Handler) fail(c *gin.Context, e error) {
 	slog.Error("assessment module", "error", e)

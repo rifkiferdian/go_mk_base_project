@@ -96,7 +96,7 @@ func (r *Repository) AssessmentYears(ctx context.Context, userID uint64, all boo
 	return years, rows.Err()
 }
 func (r *Repository) Trainees(ctx context.Context, userID uint64, all bool) ([]Trainee, error) {
-	q := `SELECT e.id,a.id,a.store_id,e.employee_number,e.name,p.name,d.name,s.name,d.id,p.id,DATE_FORMAT(a.started_at,'%Y-%m-%d'),ep.employment_status FROM employees e JOIN employee_profiles ep ON ep.employee_id=e.id JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL JOIN positions p ON p.id=a.position_id JOIN departments d ON d.id=a.department_id JOIN stores s ON s.id=a.store_id`
+	q := `SELECT e.id,a.id,a.store_id,e.employee_number,e.name,p.name,d.name,s.name,d.id,p.id,DATE_FORMAT(a.started_at,'%Y-%m-%d'),COALESCE(ep.employment_status,'') FROM employees e LEFT JOIN employee_profiles ep ON ep.employee_id=e.id JOIN employee_assignments a ON a.employee_id=e.id AND a.ended_at IS NULL JOIN positions p ON p.id=a.position_id JOIN departments d ON d.id=a.department_id JOIN stores s ON s.id=a.store_id`
 	args := []any{}
 	if !all {
 		q += ` JOIN users au ON au.id=? JOIN employee_assignments sa ON sa.employee_id=au.employee_id AND sa.ended_at IS NULL JOIN employee_reporting_lines rl ON rl.employee_assignment_id=a.id AND rl.supervisor_assignment_id=sa.id AND rl.ended_at IS NULL`

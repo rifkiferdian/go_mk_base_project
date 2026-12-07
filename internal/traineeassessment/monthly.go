@@ -1,0 +1,89 @@
+package traineeassessment
+
+import (
+	"context"
+	"database/sql"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func monthlyFilter(month, year string, now time.Time) ListFilter {
+	now = now.In(time.FixedZone("WIB", 7*60*60))
+	m, _ := strconv.Atoi(month)
+	y, _ := strconv.Atoi(year)
+	if m < 1 || m > 12 {
+		m = int(now.Month())
+	}
+	if y < 1 || y > 9999 {
+		y = now.Year()
+	}
+	return ListFilter{Month: m, Year: y}
+}
+
+// Keep authorized saved snapshots and add current subordinates without a record
+// in the selected calendar month. Training month is a separate rubric selector.
+func monthlyRoster(items []Assessment, trainees []Trainee) []Assessment {
+	seen := make(map[uint64]bool)
+	for _, item := range items {
+		seen[item.TraineeEmployeeID] = true
+	}
+	for _, t := range trainees {
+		if seen[t.EmployeeID] {
+			continue
+		}
+		seen[t.EmployeeID] = true
+		items = append(items, Assessment{TraineeEmployeeID: t.EmployeeID, EmployeeNumber: t.EmployeeNumber,
+			EmployeeName: t.Name, PositionName: t.PositionName, DepartmentName: t.DepartmentName,
+			StoreName: t.StoreName, Status: "unreviewed"})
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		left, right := strings.ToLower(items[i].EmployeeName), strings.ToLower(items[j].EmployeeName)
+		if left == right {
+			return items[i].EmployeeNumber < items[j].EmployeeNumber
+		}
+		return left < right
+	})
+	return items
+}
+
+func (s *Service) Monthly(ctx context.Context, uid uint64, roles string, filter ListFilter) ([]Assessment, error) {
+	items, err := s.List(ctx, uid, roles, filter)
+	if err != nil {
+		return nil, err
+	}
+	trainees, err := s.repository.Trainees(ctx, uid, allAccess(roles))
+	if err != nil {
+		return nil, err
+	}
+	return monthlyRoster(items, trainees), nil
+}
+
+func (r *Repository) canCreate(ctx context.Context, userStoreID string, all bool) (bool, error) {
+	if all {
+		return true, nil
+	}
+	var allowed bool
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM permissions p WHERE p.name='trainee_assessments.create' AND p.guard_name='web' AND (EXISTS(SELECT 1 FROM user_store_permissions up WHERE up.user_store_id=? AND up.permission_id=p.id) OR EXISTS(SELECT 1 FROM user_store_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id WHERE ur.user_store_id=? AND rp.permission_id=p.id)))`, userStoreID, userStoreID).Scan(&allowed)
+	return allowed, err
+}
+
+func prefillMonthlyForm(f *FormData, employeeID uint64, filter ListFilter, now time.Time) error {
+	now = now.In(time.FixedZone("WIB", 7*60*60))
+	date := time.Date(filter.Year, time.Month(filter.Month), 1, 0, 0, 0, 0, now.Location())
+	if filter.Year == now.Year() && filter.Month == int(now.Month()) {
+		date = now
+	}
+	f.Assessment.AssessmentDate = date.Format("2006-01-02")
+	if employeeID == 0 {
+		return nil
+	}
+	for _, t := range f.Trainees {
+		if t.EmployeeID == employeeID {
+			f.Assessment.TraineeEmployeeID = employeeID
+			return nil
+		}
+	}
+	return sql.ErrNoRows
+}
