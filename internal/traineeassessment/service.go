@@ -180,10 +180,26 @@ func (s *Service) validate(ctx context.Context, x *Input) error {
 			filled++
 		}
 	}
-	if x.Status == "final" && (filled != len(x.Details) || strings.TrimSpace(x.Notes) == "") {
+	if x.Status == "final" && (filled != len(x.Details) || !prepareAssessmentNotes(x)) {
 		return ErrInvalid
 	}
 	return nil
+}
+
+func prepareAssessmentNotes(x *Input) bool {
+	if strings.TrimSpace(x.Notes) != "" {
+		return true
+	}
+	if len(x.Details) == 0 {
+		return false
+	}
+	for _, detail := range x.Details {
+		if detail.Score != 5 {
+			return false
+		}
+	}
+	x.Notes = "Tidak ada temuan."
+	return true
 }
 
 func validDate(v string) bool { _, e := time.Parse("2006-01-02", v); return e == nil }

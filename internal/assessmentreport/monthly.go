@@ -30,7 +30,7 @@ func (s *Service) Monthly(ctx context.Context, filter Filter, m MonthlyFilter) (
 		JOIN job_levels j ON j.id=p.job_level_id AND j.code='staff'
 		JOIN departments d ON d.id=ea.department_id
 		JOIN stores s ON s.id=ea.store_id AND s.status='active' AND s.deleted_at IS NULL
-		WHERE e.status='active' AND ea.started_at<? AND ` + storescope.SQL(ctx, "ea.store_id") + `
+		WHERE e.status='active' AND ea.started_at<? AND ` + storescope.SQL(ctx, "ea.store_id") + ` AND ` + subordinateSQL(ctx, "e.id") + `
 		AND (?=0 OR ea.department_id=?)
 		AND (?=0 OR EXISTS(SELECT 1 FROM trainee_assessment_rubrics b WHERE b.id=? AND b.position_id=ea.position_id AND b.department_id=ea.department_id))
 		AND (?=0 OR ea.store_id=?) AND (?=0 OR ea.position_id=?)
@@ -68,8 +68,8 @@ func (s *Service) Monthly(ctx context.Context, filter Filter, m MonthlyFilter) (
 
 func (s *Service) MonthlyOptions(ctx context.Context) ([]MonthlyOption, []MonthlyOption, error) {
 	queries := []string{
-		`SELECT id,name FROM stores WHERE status='active' AND deleted_at IS NULL AND ` + storescope.SQL(ctx, "id") + ` ORDER BY name`,
-		`SELECT p.id,p.name FROM positions p WHERE EXISTS(SELECT 1 FROM trainee_assessments a WHERE a.position_id=p.id AND a.status='final' AND ` + storescope.SQL(ctx, "a.store_id") + `) OR EXISTS(SELECT 1 FROM employee_assignments ea JOIN employees e ON e.id=ea.employee_id JOIN job_levels j ON j.id=p.job_level_id AND j.code='staff' WHERE ea.position_id=p.id AND ea.ended_at IS NULL AND e.status='active' AND ` + storescope.SQL(ctx, "ea.store_id") + `) ORDER BY p.name`,
+		`SELECT id,name FROM stores WHERE status='active' AND deleted_at IS NULL AND ` + storescope.SQL(ctx, "id") + ` AND (` + unrestrictedOptionsSQL(ctx) + ` OR EXISTS(SELECT 1 FROM employee_assignments option_member WHERE option_member.store_id=stores.id AND option_member.ended_at IS NULL AND ` + subordinateSQL(ctx, "option_member.employee_id") + `)) ORDER BY name`,
+		`SELECT p.id,p.name FROM positions p WHERE EXISTS(SELECT 1 FROM trainee_assessments a WHERE a.position_id=p.id AND a.status='final' AND ` + storescope.SQL(ctx, "a.store_id") + ` AND ` + subordinateSQL(ctx, "a.trainee_employee_id") + `) OR EXISTS(SELECT 1 FROM employee_assignments ea JOIN employees e ON e.id=ea.employee_id JOIN job_levels j ON j.id=p.job_level_id AND j.code='staff' WHERE ea.position_id=p.id AND ea.ended_at IS NULL AND e.status='active' AND ` + storescope.SQL(ctx, "ea.store_id") + ` AND ` + subordinateSQL(ctx, "e.id") + `) ORDER BY p.name`,
 	}
 	options := make([][]MonthlyOption, 2)
 	for i, q := range queries {

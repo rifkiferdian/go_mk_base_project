@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	_ "github.com/go-sql-driver/mysql"
+	"mksiaga/internal/auth"
 	"mksiaga/internal/storescope"
 	"mksiaga/internal/view"
 )
@@ -224,5 +225,65 @@ func TestMonthlyQueryBoundaries(t *testing.T) {
 	rows, err = service.Monthly(context.Background(), Filter{}, MonthlyFilter{Period: "2026-12"})
 	if err != nil || len(rows) != 0 {
 		t.Fatal("missing authorization scope exposed rows")
+	}
+	for _, query := range []string{
+		`CREATE TEMPORARY TABLE users(id BIGINT,employee_id BIGINT)`,
+		`CREATE TEMPORARY TABLE employee_reporting_lines(supervisor_assignment_id BIGINT,employee_assignment_id BIGINT,ended_at DATE NULL)`,
+		`INSERT INTO users VALUES(100,100),(200,200)`,
+		`INSERT INTO employee_assignments VALUES(100,100,4,1,1,'2026-01-01',NULL),(200,200,4,1,1,'2026-01-01',NULL)`,
+		`INSERT INTO employee_reporting_lines VALUES(100,1,NULL),(100,20,NULL),(100,21,NULL),(100,26,'2026-11-30'),(200,26,NULL)`,
+	} {
+		if _, err = db.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	spvCtx := reportContext(ctx, auth.SessionUser{ID: "100", RoleName: "supervisor"})
+	rows, err = service.Monthly(spvCtx, Filter{}, MonthlyFilter{Period: "2026-12"})
+	if err != nil || len(rows) != 3 {
+		t.Fatalf("expected own final, draft and unreviewed subordinate: %d %v", len(rows), err)
+	}
+	for _, row := range rows {
+		if row.EmployeeNumber != "NIP1" && row.EmployeeNumber != "NIP20" && row.EmployeeNumber != "NIP21" {
+			t.Fatalf("SPV saw another supervisor's subordinate: %+v", row)
+		}
+	}
+	rows, err = service.Monthly(spvCtx, Filter{}, MonthlyFilter{Period: "2026-12", Search: "NIP26"})
+	if err != nil || len(rows) != 0 {
+		t.Fatal("search bypassed subordinate restriction")
+	}
+	_, positions, err = service.MonthlyOptions(spvCtx)
+	if err != nil || len(positions) != 1 || positions[0].ID != 1 {
+		t.Fatalf("SPV position options exposed other employees: %+v %v", positions, err)
+	}
+	recent, err := service.repository.Recent(spvCtx, Filter{})
+	if err != nil || len(recent) != 1 || recent[0].EmployeeNumber != "NIP1" {
+		t.Fatalf("recent reports escaped SPV restriction: %+v %v", recent, err)
+	}
+	missingCtx := reportContext(ctx, auth.SessionUser{ID: "999", RoleName: "supervisor"})
+	rows, err = service.Monthly(missingCtx, Filter{}, MonthlyFilter{Period: "2026-12"})
+	if err != nil || len(rows) != 0 {
+		t.Fatal("SPV without subordinates saw data")
+	}
+	for _, query := range []string{
+		`ALTER TABLE trainee_assessment_rubrics ADD COLUMN month_from INT DEFAULT 1, ADD COLUMN month_to INT NULL, ADD COLUMN is_active INT DEFAULT 1`,
+		`CREATE TEMPORARY TABLE trainee_assessment_details(assessment_id BIGINT,aspect_name VARCHAR(100),weight DECIMAL(5,2),score INT,criterion_id BIGINT)`,
+		`INSERT INTO trainee_assessment_details VALUES(1,'Layanan',1,4,1),(2,'Layanan',1,1,1)`,
+	} {
+		if _, err = db.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	report, err := service.ReportWithFilter(spvCtx, Filter{})
+	if err != nil || report.Summary.AssessmentCount != 1 || report.Summary.TraineeCount != 1 || len(report.Aspects) != 1 || report.Aspects[0].Average != 4 {
+		t.Fatalf("summary/analytics leaked another employee: %+v %v", report, err)
+	}
+	departments, rubrics, err := service.FilterOptions(spvCtx)
+	if err != nil || len(departments) != 1 || len(rubrics) != 1 {
+		t.Fatalf("SPV filter options failed: %+v %+v %v", departments, rubrics, err)
+	}
+	adminCtx := reportContext(ctx, auth.SessionUser{ID: "100", RoleName: "supervisor,superadmin"})
+	summary, err := service.repository.Summary(adminCtx, Filter{})
+	if err != nil || summary.AssessmentCount <= 1 {
+		t.Fatalf("superadmin access was restricted to subordinates: %+v %v", summary, err)
 	}
 }

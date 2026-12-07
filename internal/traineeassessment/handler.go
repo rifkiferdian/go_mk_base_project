@@ -59,7 +59,22 @@ func (h *Handler) Index(c *gin.Context) {
 			pending++
 		}
 	}
-	h.render(c, "trainee_assessment/index.html", gin.H{"Title": "Penilaian Trainee", "Assessments": items, "AssessmentCount": len(items), "PendingCount": pending, "FinalCount": final, "Filter": filter, "Years": years, "CanInput": canInput})
+	total := len(items)
+	status := c.Query("status")
+	if status == "pending" || status == "final" {
+		filtered := make([]Assessment, 0, len(items))
+		for _, item := range items {
+			if (status == "pending" && item.Status != "final") || (status == "final" && item.Status == "final") {
+				filtered = append(filtered, item)
+			}
+		}
+		items = filtered
+	} else {
+		status = ""
+	}
+	months := [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
+	periodLabel := months[filter.Month-1] + " " + strconv.Itoa(filter.Year)
+	h.render(c, "trainee_assessment/index.html", gin.H{"Title": "Penilaian Trainee", "Assessments": items, "AssessmentCount": total, "PendingCount": pending, "FinalCount": final, "Filter": filter, "Years": years, "CanInput": canInput, "StatusFilter": status, "PeriodLabel": periodLabel})
 }
 func (h *Handler) New(c *gin.Context) { h.form(c, 0) }
 func (h *Handler) Edit(c *gin.Context) {

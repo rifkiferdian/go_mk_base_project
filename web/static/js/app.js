@@ -835,7 +835,13 @@ if (assessmentForm) {
         input.disabled = !visible;
         if (!visible && input.type === 'radio') input.checked = false;
       });
-      if (visible) row.cells[0].textContent = String(matches.indexOf(row) + 1);
+      if (visible) {
+        row.cells[0].textContent = String(matches.indexOf(row) + 1);
+        if (!assessmentForm.action.endsWith('/update') && !row.querySelector('input[type="radio"]:checked')) {
+          const highest = row.querySelector('input[type="radio"][value="5"]');
+          if (highest) highest.checked = true;
+        }
+      }
     });
     const message = assessmentForm.querySelector('[data-rubric-message]');
 		if (message) message.textContent = !trainee?.value ? 'Pilih trainee dan bulan pelatihan untuk menampilkan rubrik.' : valid ? `Rubrik aktif: ${matches[0].dataset.rubricName}${fallback ? ' (menggunakan periode terakhir)' : ''}` : 'Rubrik jabatan ini belum tersedia atau belum lengkap. Hubungi pengelola master penilaian.';
@@ -874,9 +880,10 @@ if (assessmentForm) {
   assessmentForm.querySelector("[data-submit-final]")?.addEventListener("click", (event) => {
     const total = assessmentForm.querySelectorAll('input[type="radio"][name^="score_"]:enabled:checked').length;
     const expected = new Set([...assessmentForm.querySelectorAll('input[type="radio"][name^="score_"]:enabled')].map((input) => input.name)).size;
-    if (!expected || total !== expected || !assessmentForm.elements.notes.value.trim()) {
+    const hasFindings = [...assessmentForm.querySelectorAll('input[type="radio"][name^="score_"]:enabled:checked')].some(input => Number(input.value) < 5);
+    if (!expected || total !== expected || (hasFindings && !assessmentForm.elements.notes.value.trim())) {
       event.preventDefault();
-      showDashboardToast("Lengkapi semua nilai dan catatan sebelum diajukan.");
+      showDashboardToast("Lengkapi semua nilai dan isi catatan jika ada temuan sebelum menyimpan.");
     }
   });
 }

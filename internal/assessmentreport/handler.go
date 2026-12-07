@@ -23,6 +23,9 @@ func NewHandler(appName string, service *Service, navigation *navigation.Service
 }
 
 func (h *Handler) Index(c *gin.Context) {
+	user, _ := auth.CurrentUser(c)
+	// Use the same restriction for page queries, statistics, options and export.
+	c.Request = c.Request.WithContext(reportContext(c.Request.Context(), user))
 	departmentID, _ := strconv.ParseUint(c.Query("department_id"), 10, 64)
 	rubricID, _ := strconv.ParseUint(c.Query("rubric_id"), 10, 64)
 	filter := Filter{DepartmentID: departmentID, RubricID: rubricID}
@@ -38,7 +41,7 @@ func (h *Handler) Index(c *gin.Context) {
 	storeID, _ := strconv.ParseUint(c.Query("store_id"), 10, 64)
 	positionID, _ := strconv.ParseUint(c.Query("position_id"), 10, 64)
 	monthlyFilter := MonthlyFilter{Period: period, StoreID: storeID, PositionID: positionID, Search: strings.TrimSpace(c.Query("search"))}
-	monthly, err := h.service.Monthly(c, filter, monthlyFilter)
+	monthly, err := h.service.Monthly(c.Request.Context(), filter, monthlyFilter)
 	if err != nil {
 		slog.Error("monthly special report", "error", err)
 		c.Redirect(303, "/errors/500")
@@ -55,7 +58,7 @@ func (h *Handler) Index(c *gin.Context) {
 		c.Data(200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data)
 		return
 	}
-	stores, positions, err := h.service.MonthlyOptions(c)
+	stores, positions, err := h.service.MonthlyOptions(c.Request.Context())
 	if err != nil {
 		c.Redirect(303, "/errors/500")
 		return
@@ -63,18 +66,17 @@ func (h *Handler) Index(c *gin.Context) {
 	exportQuery := c.Request.URL.Query()
 	exportQuery.Set("period", period)
 	exportQuery.Set("export", "excel")
-	report, err := h.service.ReportWithFilter(c, filter)
+	report, err := h.service.ReportWithFilter(c.Request.Context(), filter)
 	if err != nil {
 		slog.Error("assessment report", "error", err)
 		c.Redirect(http.StatusSeeOther, "/errors/500")
 		return
 	}
-	departments, rubrics, err := h.service.FilterOptions(c)
+	departments, rubrics, err := h.service.FilterOptions(c.Request.Context())
 	if err != nil {
 		c.Redirect(http.StatusSeeOther, "/errors/500")
 		return
 	}
-	user, _ := auth.CurrentUser(c)
 	months := [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 	monthlyPeriodLabel := months[int(parsed.Month())-1] + " " + strconv.Itoa(parsed.Year())
 	menus, err := h.navigation.Menus(c, user, "trainee-assessment-reports")

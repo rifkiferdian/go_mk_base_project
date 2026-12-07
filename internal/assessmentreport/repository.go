@@ -16,7 +16,7 @@ func filterArgs(filter Filter) []any {
 }
 
 func reportFilter(ctx context.Context) string {
-	return ` AND (?=0 OR a.department_id=?) AND (?=0 OR a.rubric_id=?) AND ` + storescope.SQL(ctx, "a.store_id")
+	return ` AND (?=0 OR a.department_id=?) AND (?=0 OR a.rubric_id=?) AND ` + storescope.SQL(ctx, "a.store_id") + ` AND ` + subordinateSQL(ctx, "a.trainee_employee_id")
 }
 
 func (r *Repository) Summary(ctx context.Context, filter Filter) (Summary, error) {
@@ -115,7 +115,7 @@ func (r *Repository) results(ctx context.Context, filter Filter, extra string, e
 }
 
 func (r *Repository) FilterOptions(ctx context.Context) ([]DepartmentOption, []RubricOption, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT d.id,d.name FROM departments d JOIN trainee_assessment_rubrics b ON b.department_id=d.id WHERE b.is_active=1 ORDER BY d.name`)
+	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT d.id,d.name FROM departments d JOIN trainee_assessment_rubrics b ON b.department_id=d.id WHERE b.is_active=1 AND (`+unrestrictedOptionsSQL(ctx)+` OR EXISTS(SELECT 1 FROM employee_assignments option_member WHERE option_member.department_id=d.id AND option_member.ended_at IS NULL AND `+storescope.SQL(ctx, "option_member.store_id")+` AND `+subordinateSQL(ctx, "option_member.employee_id")+`)) ORDER BY d.name`)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -131,7 +131,7 @@ func (r *Repository) FilterOptions(ctx context.Context) ([]DepartmentOption, []R
 	if err := rows.Err(); err != nil {
 		return nil, nil, err
 	}
-	periodRows, err := r.db.QueryContext(ctx, `SELECT b.id,b.department_id,b.name,CASE WHEN b.month_to IS NULL THEN CONCAT('Bulan ',b.month_from,'+') WHEN b.month_from=b.month_to THEN CONCAT('Bulan ',b.month_from) ELSE CONCAT('Bulan ',b.month_from,'–',b.month_to) END FROM trainee_assessment_rubrics b WHERE b.is_active=1 ORDER BY b.department_id,b.month_from`)
+	periodRows, err := r.db.QueryContext(ctx, `SELECT b.id,b.department_id,b.name,CASE WHEN b.month_to IS NULL THEN CONCAT('Bulan ',b.month_from,'+') WHEN b.month_from=b.month_to THEN CONCAT('Bulan ',b.month_from) ELSE CONCAT('Bulan ',b.month_from,'–',b.month_to) END FROM trainee_assessment_rubrics b WHERE b.is_active=1 AND (`+unrestrictedOptionsSQL(ctx)+` OR EXISTS(SELECT 1 FROM employee_assignments option_member WHERE option_member.position_id=b.position_id AND option_member.ended_at IS NULL AND `+storescope.SQL(ctx, "option_member.store_id")+` AND `+subordinateSQL(ctx, "option_member.employee_id")+`)) ORDER BY b.department_id,b.month_from`)
 	if err != nil {
 		return nil, nil, err
 	}
