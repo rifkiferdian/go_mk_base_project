@@ -27,16 +27,19 @@ test(`nested HRD filters resolve table/filter/pagination (show all: ${defaultSho
   const sortHeader = { value: '', setAttribute(_, value) { this.value = value; } };
   const sortIcon = { className: '' };
   const sortButton = { ...element(), closest: () => sortHeader, querySelector: () => sortIcon };
+  const numericHeaders = [{ value: '', setAttribute(_, value) { this.value = value; } }, { value: '', setAttribute(_, value) { this.value = value; } }];
+  const numericButtons = ['generalDeduction', 'specialDeduction'].map((key, index) => ({ ...element(), dataset: { sortNumber: key, sortLabel: key }, closest: () => numericHeaders[index], querySelector: () => ({ className: '' }) }));
+  rows.forEach((row,index) => { row.dataset.generalDeduction = String(index % 5 * 25); row.dataset.specialDeduction = String(index % 3 * 50); });
   const domOrder = [...rows];
   const tbody = { insertBefore(row) { domOrder.splice(domOrder.indexOf(row), 1); domOrder.push(row); } };
   rows.forEach((row, index) => { row.parentElement = tbody; row.dataset.findingsCount = index === 29 ? '' : String((29 - index) % 7); });
   const exportLink = { href: 'http://localhost/reports/hrd-assessments?period=2026-12&export=excel' };
   const table = { ...element(), matches: selector => selector === '[data-filter-table]',
-    querySelectorAll: selector => selector === '[data-filter-export]' ? [exportLink] : rows, querySelector: selector => selector === '[data-sort-findings]' ? sortButton : empty };
+    querySelectorAll: selector => selector === '[data-filter-export]' ? [exportLink] : selector === '[data-sort-number]' ? numericButtons : rows, querySelector: selector => selector === '[data-sort-findings]' ? sortButton : empty };
   const paginationButtons = element(), paginationInfo = element(), pageSize = element();
   pageSize.value = '25';
   const pagination = { ...element(), querySelector: selector => ({ '[data-pagination-buttons]': paginationButtons, '[data-pagination-info]': paginationInfo, '[data-page-size]': pageSize })[selector] ?? null };
-  const filter = { ...element(), dataset: { filterTarget: 'hrd-report-table', paginationTarget: 'report-pages', showAll: String(defaultShowAll), sortFindings: 'true' },
+  const filter = { ...element(), dataset: { filterTarget: 'hrd-report-table', paginationTarget: 'report-pages', showAll: String(defaultShowAll), sortFindings: 'true', numericSort: 'true' },
     parentElement: { querySelector: () => null },
     querySelector: selector => selector === '[data-filter-show-all]' ? showAll : controls[selector.match(/data-filter-(\w+)/)?.[1]] ?? null };
   const document = {
@@ -126,6 +129,25 @@ test(`nested HRD filters resolve table/filter/pagination (show all: ${defaultSho
   assert.deepEqual(filteredOrder, [...filteredOrder].sort((a,b) => b-a));
   showAll.listeners.click();
   assert.equal(visible(), 10);
+
+  controls.reset.listeners.click();
+  numericButtons[0].listeners.click();
+  assert.equal(numericHeaders[0].value, 'ascending');
+  let values = domOrder.map(row => Number(row.dataset.generalDeduction));
+  assert.deepEqual(values, [...values].sort((a,b) => a-b));
+  numericButtons[0].listeners.click();
+  assert.equal(numericHeaders[0].value, 'descending');
+  values = domOrder.map(row => Number(row.dataset.generalDeduction));
+  assert.deepEqual(values, [...values].sort((a,b) => b-a));
+  numericButtons[1].listeners.click();
+  assert.equal(numericHeaders[0].value, 'none');
+  assert.equal(numericHeaders[1].value, 'ascending');
+  values = domOrder.map(row => Number(row.dataset.specialDeduction));
+  assert.deepEqual(values, [...values].sort((a,b) => a-b));
+  numericButtons[1].listeners.click();
+  controls.store.value = 'MK-1'; controls.store.listeners.change();
+  values = domOrder.filter(row => !row.classList.hidden).map(row => Number(row.dataset.specialDeduction));
+  assert.deepEqual(values, [...values].sort((a,b) => b-a));
 
 });
 }

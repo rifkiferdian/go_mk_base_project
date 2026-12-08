@@ -1083,7 +1083,26 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   const empty = table.querySelector("[data-filter-empty]");
   const findingsSort = filter.dataset.sortFindings === "true" ? table.querySelector('[data-sort-findings]') : null;
   let findingsDirection = 0;
+  let numericSortKey = null;
+  let numericSortDirection = 1;
+  const numericSortButtons = filter.dataset.numericSort === 'true' ? [...table.querySelectorAll('[data-sort-number]')] : [];
+  numericSortButtons.forEach(button => button.addEventListener('click', () => {
+    const key = button.dataset.sortNumber;
+    numericSortDirection = numericSortKey === key ? -numericSortDirection : 1;
+    numericSortKey = key;
+    findingsDirection = 0;
+    numericSortButtons.forEach(control => {
+      const active = control === button;
+      control.closest('th').setAttribute('aria-sort', active ? (numericSortDirection === 1 ? 'ascending' : 'descending') : 'none');
+      control.querySelector('i').className = active
+        ? `fa-solid ${numericSortDirection === 1 ? 'fa-arrow-up-short-wide' : 'fa-arrow-down-wide-short'} text-orange-500`
+        : 'fa-solid fa-sort text-slate-400';
+    });
+    button.setAttribute('aria-label', `${button.dataset.sortLabel}: ${numericSortDirection === 1 ? 'kecil ke besar' : 'besar ke kecil'}. Klik untuk membalik urutan.`);
+    applyAccessFilter(true);
+  }));
   findingsSort?.addEventListener('click', () => {
+    numericSortKey = null;
     findingsDirection = findingsDirection === 1 ? -1 : 1;
     const ascending = findingsDirection === 1;
     findingsSort.closest('th').setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
@@ -1227,12 +1246,13 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
       const matchesRole = !role?.value || (row.dataset.filterRole ?? "").split(",").some(name => name.trim() === role.value);
       return matchesRole && matchesCompany && matchesStore && matchesQuestionGroup && matchesEmployment && matchesSearch && matchesGuard && matchesExtra && matchesDepartment && matchesStatus && matchesSupervisor;
     });
-    if (findingsDirection) {
+    if (findingsDirection || numericSortKey) {
       filteredRows.sort((left, right) => {
-        const a = left.dataset.findingsCount, b = right.dataset.findingsCount;
+        const key = numericSortKey ?? 'findingsCount';
+        const a = left.dataset[key], b = right.dataset[key];
         if (a === '' && b !== '') return 1;
         if (b === '' && a !== '') return -1;
-        return (Number(a) - Number(b)) * findingsDirection || rows.indexOf(left) - rows.indexOf(right);
+        return (Number(a) - Number(b)) * (numericSortKey ? numericSortDirection : findingsDirection) || rows.indexOf(left) - rows.indexOf(right);
       });
       filteredRows.forEach(row => row.parentElement.insertBefore(row, empty));
     }
