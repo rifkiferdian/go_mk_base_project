@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html/template"
 	"path/filepath"
+	"strings"
 
 	"github.com/gin-gonic/gin/render"
 )
@@ -17,6 +18,16 @@ func dict(values ...any) map[string]any {
 		}
 	}
 	return result
+}
+
+func hasRole(value any, role string) bool {
+	roles, _ := value.(string)
+	for _, name := range strings.Split(roles, ",") {
+		if strings.TrimSpace(name) == role {
+			return true
+		}
+	}
+	return false
 }
 
 // Each page has its own template set, so content blocks cannot overwrite other pages.
@@ -33,7 +44,7 @@ func New(root string) (*Renderer, error) {
 		if folder == "layouts" || folder == "partials" {
 			continue
 		}
-		t, err := template.New("").Funcs(template.FuncMap{"dict": dict, "addOne": func(value int) int { return value + 1 }, "sub": func(a, b float64) float64 { return a - b }}).ParseGlob(filepath.Join(root, "layouts", "*.html"))
+		t, err := template.New("").Funcs(template.FuncMap{"dict": dict, "hasRole": hasRole, "addOne": func(value int) int { return value + 1 }, "sub": func(a, b float64) float64 { return a - b }}).ParseGlob(filepath.Join(root, "layouts", "*.html"))
 		if err != nil {
 			return nil, fmt.Errorf("parse layouts: %w", err)
 		}
