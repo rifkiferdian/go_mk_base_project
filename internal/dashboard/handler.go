@@ -28,6 +28,30 @@ func NewHandler(appName string, reportService *assessmentreport.Service, navigat
 
 func (h *Handler) Index(c *gin.Context) {
 	user, _ := auth.CurrentUser(c)
+	showStoreProgress := canViewStoreProgress(user.RoleName)
+	var storeProgress StoreProgress
+	if showStoreProgress {
+		period := c.Query("store_period")
+		if period == "" {
+			period = time.Now().In(time.FixedZone("WIB", 25200)).Format("2006-01")
+		}
+		parsed, err := time.Parse("2006-01", period)
+		if err != nil || parsed.Format("2006-01") != period {
+			c.String(http.StatusBadRequest, "Bulan pemantauan tidak valid.")
+			return
+		}
+		storeID, err := strconv.ParseUint(user.StoreID, 10, 64)
+		if err != nil || storeID == 0 {
+			c.AbortWithStatus(http.StatusForbidden)
+			return
+		}
+		storeProgress, err = loadStoreProgress(c.Request.Context(), h.db, storeID, period)
+		if err != nil {
+			slog.Error("dashboard store assessment progress", "error", err)
+			c.Redirect(http.StatusSeeOther, "/errors/500")
+			return
+		}
+	}
 	admin := false
 	for _, role := range strings.Split(user.RoleName, ",") {
 		if strings.TrimSpace(role) == "superadmin" {
@@ -101,6 +125,7 @@ func (h *Handler) Index(c *gin.Context) {
 		return
 	}
 	c.HTML(http.StatusOK, "dashboard/index.html", gin.H{
+		"ShowStoreProgress": showStoreProgress, "StoreProgress": storeProgress,
 		"Overview": overview, "Admin": admin,
 		"Title":         "Dashboard",
 		"Section":       "Ruang kerja",
