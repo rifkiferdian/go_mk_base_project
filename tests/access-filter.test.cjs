@@ -24,13 +24,19 @@ test(`nested HRD filters resolve table/filter/pagination (show all: ${defaultSho
     filterRole: i === 0 ? 'supervisor, hrd' : i === 2 ? 'supervisor-assistant' : i % 2 ? 'manager' : 'supervisor',
   } }));
   const empty = element();
+  const sortHeader = { value: '', setAttribute(_, value) { this.value = value; } };
+  const sortIcon = { className: '' };
+  const sortButton = { ...element(), closest: () => sortHeader, querySelector: () => sortIcon };
+  const domOrder = [...rows];
+  const tbody = { insertBefore(row) { domOrder.splice(domOrder.indexOf(row), 1); domOrder.push(row); } };
+  rows.forEach((row, index) => { row.parentElement = tbody; row.dataset.findingsCount = index === 29 ? '' : String((29 - index) % 7); });
   const exportLink = { href: 'http://localhost/reports/hrd-assessments?period=2026-12&export=excel' };
   const table = { ...element(), matches: selector => selector === '[data-filter-table]',
-    querySelectorAll: selector => selector === '[data-filter-export]' ? [exportLink] : rows, querySelector: () => empty };
+    querySelectorAll: selector => selector === '[data-filter-export]' ? [exportLink] : rows, querySelector: selector => selector === '[data-sort-findings]' ? sortButton : empty };
   const paginationButtons = element(), paginationInfo = element(), pageSize = element();
   pageSize.value = '25';
   const pagination = { ...element(), querySelector: selector => ({ '[data-pagination-buttons]': paginationButtons, '[data-pagination-info]': paginationInfo, '[data-page-size]': pageSize })[selector] ?? null };
-  const filter = { ...element(), dataset: { filterTarget: 'hrd-report-table', paginationTarget: 'report-pages', showAll: String(defaultShowAll) },
+  const filter = { ...element(), dataset: { filterTarget: 'hrd-report-table', paginationTarget: 'report-pages', showAll: String(defaultShowAll), sortFindings: 'true' },
     parentElement: { querySelector: () => null },
     querySelector: selector => selector === '[data-filter-show-all]' ? showAll : controls[selector.match(/data-filter-(\w+)/)?.[1]] ?? null };
   const document = {
@@ -102,5 +108,24 @@ test(`nested HRD filters resolve table/filter/pagination (show all: ${defaultSho
   assert.equal(visible(), 1);
   controls.role.value = 'supervisor-assistant'; controls.role.listeners.change();
   assert.equal(visible(), 1);
+  controls.reset.listeners.click();
+  sortButton.listeners.click();
+  assert.equal(sortHeader.value, 'ascending');
+  const ascending = domOrder.filter(row => row.dataset.findingsCount !== '').map(row => Number(row.dataset.findingsCount));
+  assert.deepEqual(ascending, [...ascending].sort((a,b) => a-b));
+  assert.equal(domOrder.at(-1).dataset.findingsCount, '');
+  assert.equal(visible(), 25);
+  sortButton.listeners.click();
+  assert.equal(sortHeader.value, 'descending');
+  const descending = domOrder.filter(row => row.dataset.findingsCount !== '').map(row => Number(row.dataset.findingsCount));
+  assert.deepEqual(descending, [...descending].sort((a,b) => b-a));
+  assert.equal(domOrder.at(-1).dataset.findingsCount, '');
+  controls.store.value = 'MK-1'; controls.store.listeners.change();
+  assert.equal(visible(), 10);
+  const filteredOrder = domOrder.filter(row => !row.classList.hidden).map(row => Number(row.dataset.findingsCount));
+  assert.deepEqual(filteredOrder, [...filteredOrder].sort((a,b) => b-a));
+  showAll.listeners.click();
+  assert.equal(visible(), 10);
+
 });
 }

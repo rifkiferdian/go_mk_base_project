@@ -187,5 +187,5 @@ func (h *Handler) Combined(c *gin.Context) {
 	}
 	months := [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 	periodLabel := months[int(start.Month())-1] + " " + strconv.Itoa(start.Year())
-	h.render(c, "combined", gin.H{"Company": company, "Companies": companies, "Period": period, "PeriodLabel": periodLabel, "Rows": report, "Count": len(report), "Ready": ready, "Total": rupiah(total), "Base": rupiah(appreciationBase), "NavigationKey": "combined-reports"})
+	h.render(c, "combined", gin.H{"Company": company, "Companies": companies, "Period": period, "PeriodLabel": periodLabel, "Rows": report, "Count": len(report), "Ready": ready, "Total": rupiah(total), "GrossTotal": rupiah(int64(len(report)) * appreciationBase), "Base": rupiah(appreciationBase), "NavigationKey": "combined-reports"})
 }

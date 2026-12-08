@@ -370,6 +370,87 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+const hrdDetailModal = document.getElementById('hrdDetailModal');
+if (hrdDetailModal) {
+  let detailRequest;
+  hrdDetailModal.addEventListener('close', () => detailRequest?.abort());
+  document.querySelectorAll('[data-hrd-detail]').forEach(link => {
+    link.addEventListener('click', async event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      detailRequest?.abort();
+      const request = new AbortController();
+      detailRequest = request;
+      const body = hrdDetailModal.querySelector('[data-hrd-detail-body]');
+      const message = hrdDetailModal.querySelector('[data-hrd-detail-message]');
+      const title = hrdDetailModal.querySelector('[data-hrd-detail-title]');
+      const subtitle = hrdDetailModal.querySelector('[data-hrd-detail-subtitle]');
+      const rows = hrdDetailModal.querySelector('[data-hrd-detail-rows]');
+      const editLink = hrdDetailModal.querySelector('[data-hrd-detail-edit]');
+      if (editLink) editLink.hidden = true;
+      body.hidden = true;
+      message.hidden = false;
+      message.textContent = 'Memuat rincian penilaian...';
+      title.textContent = 'Detail penilaian';
+      subtitle.textContent = '';
+      rows.replaceChildren();
+      hrdDetailModal.showModal();
+      document.documentElement.classList.add('overflow-hidden');
+      document.body.classList.add('overflow-hidden');
+      try {
+        const url = new URL(link.href, window.location.href);
+        url.searchParams.set('format', 'json');
+        const response = await fetch(url, { signal: request.signal, cache: 'no-store', headers: { Accept: 'application/json' } });
+        if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw new Error('unavailable');
+        const assessment = await response.json();
+        if (request.signal.aborted) return;
+        title.textContent = assessment.Name;
+        const status = assessment.Status === 'final' ? 'Sudah diperiksa' : 'Draft';
+        subtitle.textContent = `${assessment.Number} · ${assessment.Period} · ${status}`;
+        hrdDetailModal.querySelectorAll('[data-hrd-field]').forEach(field => {
+          field.textContent = assessment[field.dataset.hrdField] ?? '—';
+          if (field.dataset.hrdField === 'Notes' && !assessment.Notes) field.textContent = 'Tidak ada catatan.';
+        });
+        const details = assessment.Details ?? [];
+        details.forEach(detail => {
+          const row = document.createElement('tr');
+          const values = [detail.Category, detail.Condition, detail.Sanction ? 'Sanksi' : detail.Percentage.Valid ? `${Number(detail.Percentage.Float64).toFixed(0)}%` : '—', detail.Notes || '—'];
+          values.forEach((value, index) => {
+            const cell = document.createElement('td');
+            cell.className = 'px-3 py-3 align-top whitespace-pre-wrap';
+            cell.textContent = value;
+            if (index === 0 && detail.Description) {
+              const description = document.createElement('small');
+              description.className = 'mt-1 block text-[10px] leading-5 text-slate-400';
+              description.textContent = detail.Description;
+              cell.append(description);
+            }
+            row.append(cell);
+          });
+          rows.append(row);
+        });
+        if (!details.length) {
+          const row = document.createElement('tr');
+          const cell = document.createElement('td');
+          cell.colSpan = 4;
+          cell.className = 'px-4 py-8 text-center text-slate-500';
+          cell.textContent = assessment.Status === 'final' ? 'Sudah diperiksa: tidak ada pelanggaran, potongan 0%.' : 'Belum ada pelanggaran dicatat. Pemeriksaan masih draft.';
+          row.append(cell);
+          rows.append(row);
+        }
+        message.hidden = true;
+        body.hidden = false;
+        if (editLink) {
+          editLink.href = `/hrd-assessments/${encodeURIComponent(assessment.ID)}/edit`;
+          editLink.hidden = false;
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError') message.textContent = 'Rincian belum dapat dimuat. Tutup dan coba lagi, atau muat ulang halaman jika sesi login berakhir.';
+      }
+    });
+  });
+}
+
 document.querySelectorAll("[data-open-dialog]").forEach((button) => {
   button.addEventListener("click", () => {
     const dialog = document.getElementById(button.dataset.openDialog);
@@ -1000,6 +1081,16 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   const count = filter.querySelector("[data-filter-count]");
   const rows = [...table.querySelectorAll("[data-filter-row]")];
   const empty = table.querySelector("[data-filter-empty]");
+  const findingsSort = filter.dataset.sortFindings === "true" ? table.querySelector('[data-sort-findings]') : null;
+  let findingsDirection = 0;
+  findingsSort?.addEventListener('click', () => {
+    findingsDirection = findingsDirection === 1 ? -1 : 1;
+    const ascending = findingsDirection === 1;
+    findingsSort.closest('th').setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
+    findingsSort.setAttribute('aria-label', `Jumlah temuan: ${ascending ? 'sedikit ke banyak' : 'banyak ke sedikit'}. Klik untuk membalik urutan.`);
+    findingsSort.querySelector('i').className = `fa-solid ${ascending ? 'fa-arrow-up-short-wide' : 'fa-arrow-down-wide-short'} text-orange-500`;
+    applyAccessFilter(true);
+  });
   const previousSection = table.previousElementSibling;
   const mobileList = previousSection?.querySelector("[data-filter-row]") ? previousSection : null;
   const mobileRows = [...mobileList?.querySelectorAll("[data-filter-row]") ?? []];
@@ -1136,6 +1227,15 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
       const matchesRole = !role?.value || (row.dataset.filterRole ?? "").split(",").some(name => name.trim() === role.value);
       return matchesRole && matchesCompany && matchesStore && matchesQuestionGroup && matchesEmployment && matchesSearch && matchesGuard && matchesExtra && matchesDepartment && matchesStatus && matchesSupervisor;
     });
+    if (findingsDirection) {
+      filteredRows.sort((left, right) => {
+        const a = left.dataset.findingsCount, b = right.dataset.findingsCount;
+        if (a === '' && b !== '') return 1;
+        if (b === '' && a !== '') return -1;
+        return (Number(a) - Number(b)) * findingsDirection || rows.indexOf(left) - rows.indexOf(right);
+      });
+      filteredRows.forEach(row => row.parentElement.insertBefore(row, empty));
+    }
     const totalPages = showAllRows ? 1 : Math.max(1, Math.ceil(filteredRows.length / pageSize));
     currentPage = Math.min(currentPage, totalPages);
     const pageStart = (currentPage - 1) * pageSize;

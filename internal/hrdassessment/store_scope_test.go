@@ -101,6 +101,20 @@ func TestHRDStoreIsolation(t *testing.T) {
 		}
 	}
 	r.GET("/detail/:id", h.Detail)
+	r.GET("/edit/:id", h.Form)
+	for _, tc := range []struct {
+		path   string
+		status int
+	}{{"/detail/1?format=json", 200}, {"/detail/2?format=json", 404}} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", tc.path, nil))
+		if w.Code != tc.status || !strings.Contains(w.Header().Get("Content-Type"), "application/json") || strings.Contains(w.Body.String(), "Forbidden") {
+			t.Fatalf("modal endpoint %s: status=%d body=%s", tc.path, w.Code, w.Body.String())
+		}
+		if tc.status == 200 && (!strings.Contains(w.Body.String(), "Allowed employee") || w.Header().Get("Cache-Control") != "no-store") {
+			t.Fatalf("modal response incomplete: %s", w.Body.String())
+		}
+	}
 	r.POST("/save", h.Save)
 	r.POST("/update/:id", h.Save)
 	r.POST("/complete", h.CompleteClear)
@@ -180,6 +194,27 @@ func TestHRDStoreIsolation(t *testing.T) {
 	r.ServeHTTP(w, httptest.NewRequest("GET", "/combined?period=2026-12", nil))
 	if w.Code != 200 || strings.Contains(w.Body.String(), "Forbidden special") || strings.Contains(w.Body.String(), "Forbidden notes") {
 		t.Fatal("historical records leaked after transfer")
+	}
+	// Corrections to an already-final HRD assessment must remain possible.
+	if _, e = db.Exec(`UPDATE hrd_monthly_assessments SET status='final' WHERE id=1`); e != nil {
+		t.Fatal(e)
+	}
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest("GET", "/edit/1", nil))
+	if w.Code != 200 {
+		t.Fatalf("final edit form unavailable: %d", w.Code)
+	}
+	correction := url.Values{"csrf_token": {"test"}, "employee_id": {"1"}, "period": {"2026-12"}, "status": {"final"}, "review_confirmed": {"1"}, "notes": {"Koreksi pemeriksaan HRD"}}
+	request := httptest.NewRequest("POST", "/update/1", strings.NewReader(correction.Encode()))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, request)
+	var correctedStatus, correctedNotes string
+	if e = db.QueryRow(`SELECT status,notes FROM hrd_monthly_assessments WHERE id=1`).Scan(&correctedStatus, &correctedNotes); e != nil {
+		t.Fatal(e)
+	}
+	if w.Code != 303 || correctedStatus != "final" || correctedNotes != "Koreksi pemeriksaan HRD" {
+		t.Fatalf("final correction failed: status=%d assessment=%s notes=%s location=%s", w.Code, correctedStatus, correctedNotes, w.Header().Get("Location"))
 	}
 	scope = storescope.Scope{All: true}
 	w = httptest.NewRecorder()

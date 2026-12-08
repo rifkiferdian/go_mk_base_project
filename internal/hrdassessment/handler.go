@@ -179,7 +179,20 @@ func (h *Handler) Detail(c *gin.Context) {
 	}
 	a, e := h.load(c, id)
 	if e != nil {
+		if c.Query("format") == "json" {
+			status := 500
+			if errors.Is(e, sql.ErrNoRows) {
+				status = 404
+			}
+			c.JSON(status, gin.H{"error": "Rincian penilaian tidak tersedia."})
+			return
+		}
 		h.fail(c, e)
+		return
+	}
+	if c.Query("format") == "json" {
+		c.Header("Cache-Control", "no-store")
+		c.JSON(200, a)
 		return
 	}
 	h.render(c, "detail", gin.H{"Assessment": a})
@@ -427,7 +440,7 @@ func (h *Handler) message(c *gin.Context, key, msg string) {
 }
 func (h *Handler) render(c *gin.Context, page string, data gin.H) {
 	u, _ := auth.CurrentUser(c)
-	if page == "detail" {
+	if page == "detail" || page == "index" || page == "monthly" || page == "report" {
 		canManage := false
 		for _, role := range strings.Split(u.RoleName, ",") {
 			if strings.TrimSpace(role) == "superadmin" {
