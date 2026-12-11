@@ -239,7 +239,7 @@ const employmentStatusLabels = {
 
 document.querySelectorAll("[data-filter-row] [data-edit-employee]").forEach((button) => {
   const details = document.querySelector(`[data-employee-details] [data-employee-id="${button.dataset.id}"]`);
-  const badge = button.closest("tr")?.querySelector("td:nth-child(5) span");
+  const badge = button.closest("tr")?.querySelector("[data-employee-employment-status]");
   if (!badge || !details) return;
   const employmentStatus = details.dataset.employmentStatus ?? "";
   badge.textContent = (employmentStatusLabels[employmentStatus] ?? employmentStatus) || "Belum diisi";
@@ -1688,3 +1688,45 @@ document.querySelectorAll("[data-employee-chart]").forEach(panel=>{
   el("text",{x:(left+right)/2,y:202,"text-anchor":"middle",fill:"#94a3b8","font-size":9},"Total nilai × bobot");
   canvas.append(svg);
 });
+
+const employeeImportForm = document.querySelector("[data-employee-import-form]");
+if (employeeImportForm) {
+  const dialog = employeeImportForm.closest("dialog");
+  const message = dialog.querySelector("[data-import-message]");
+  const preview = dialog.querySelector("[data-import-preview]");
+  const body = dialog.querySelector("[data-import-rows]");
+  const save = dialog.querySelector("[data-import-save]");
+  let ready = false;
+  const show = (data) => {
+    body.replaceChildren();
+    for (const item of data.rows) {
+      const tr = document.createElement("tr");
+      for (const value of [item.line, item.number, item.name, item.result, item.detail]) {
+        const td = document.createElement("td"); td.className = "px-3 py-2 align-top"; td.textContent = String(value ?? ""); tr.append(td);
+      }
+      body.append(tr);
+    }
+    preview.hidden = false;
+    ready = data.rows.some(row => row.result === "Siap");
+    save.disabled = !ready;
+    const counts = data.rows.reduce((result,row) => { result[row.result] = (result[row.result] || 0) + 1; return result; }, {});
+    message.textContent = Object.entries(counts).map(([status,count]) => count + " " + status.toLowerCase()).join(" ? ") + (data.created !== undefined ? " ? " + data.created + " karyawan ditambahkan" : "");
+  };
+  employeeImportForm.querySelector('[name="file"]').addEventListener("change", () => { preview.hidden = true; ready = false; save.disabled = true; message.textContent = ""; });
+  const send = async (commit) => {
+    if (!employeeImportForm.reportValidity()) return;
+    const data = new FormData(employeeImportForm);
+    if (commit) data.set("commit", "yes");
+    message.textContent = commit ? "Menyimpan karyawan?" : "Memeriksa file?";
+    save.disabled = true;
+    try {
+      const response = await fetch(employeeImportForm.action, { method: "POST", body: data, headers: { Accept: "application/json" } });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Impor gagal.");
+      show(result);
+      if (commit) { ready = false; save.disabled = true; message.textContent += " ? Muat ulang halaman untuk melihat data terbaru."; }
+    } catch (error) { message.textContent = error.message; save.disabled = !ready; }
+  };
+  employeeImportForm.addEventListener("submit", event => { event.preventDefault(); send(false); });
+  save.addEventListener("click", () => { if (ready) send(true); });
+}
