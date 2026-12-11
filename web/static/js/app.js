@@ -945,8 +945,8 @@ if (assessmentForm) {
     if (!recalculate || !startedAt || !assessmentDate?.value) return;
     const start = new Date(`${startedAt}T00:00:00`);
     const assessed = new Date(`${assessmentDate.value}T00:00:00`);
-    const calculated = (assessed.getFullYear() - start.getFullYear()) * 12 + assessed.getMonth() - start.getMonth() + 1;
-    assessmentForm.elements.training_month.value = String(Math.min(24, Math.max(1, calculated)));
+    const calculated = (assessed.getFullYear() - start.getFullYear()) * 12 + assessed.getMonth() - start.getMonth() + (start.getDate() <= 15 ? 1 : 0);
+    assessmentForm.elements.training_month.value = calculated < 1 ? "" : String(Math.min(24, calculated));
     assessmentForm.elements.training_month.dispatchEvent(new Event("input", { bubbles: true }));
   };
   if (assessmentDate && !assessmentDate.value) {
