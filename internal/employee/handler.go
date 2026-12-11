@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"mksiaga/internal/auth"
 	"mksiaga/internal/navigation"
+	"mksiaga/internal/storescope"
 )
 
 type Handler struct {
@@ -83,6 +84,10 @@ func (h *Handler) DeleteEmployee(c *gin.Context) {
 	}
 	id, ok := id(c)
 	if !ok {
+		h.redirect(c, "employees", "error", "invalid")
+		return
+	}
+	if storescope.All(c) && c.PostForm("confirm_employee_delete") != "yes" {
 		h.redirect(c, "employees", "error", "invalid")
 		return
 	}
@@ -310,6 +315,7 @@ func (h *Handler) render(c *gin.Context, t, page string, d gin.H) {
 		h.fail(c, e)
 		return
 	}
+	d["IsSuperadmin"] = storescope.All(c)
 	d["AppName"], d["IsDashboard"], d["Authenticated"] = h.appName, true, true
 	d["ActivePage"], d["Section"] = page, "Data Karyawan"
 	d["UserName"], d["UserInitials"], d["StoreName"], d["RoleName"] = u.Name, initials(u.Name), u.StoreName, u.RoleName

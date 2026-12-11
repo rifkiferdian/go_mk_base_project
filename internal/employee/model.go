@@ -3,6 +3,7 @@ package employee
 import "database/sql"
 
 type Employee struct {
+	WorkingMonth                                               int
 	JobLevelName                                               string
 	CompanyID                                                  uint64
 	CompanyName                                                string

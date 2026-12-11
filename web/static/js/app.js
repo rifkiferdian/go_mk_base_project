@@ -984,14 +984,81 @@ document.querySelectorAll("[data-user-store-row]").forEach((row) => {
   });
 });
 
+const employeeDeleteDialog = document.getElementById("employeeDeleteDialog");
+let employeeDeleteForm = null;
+let employeeDeleteRequest = 0;
+employeeDeleteDialog?.addEventListener("close", () => {
+  employeeDeleteForm = null;
+  employeeDeleteRequest++;
+});
+employeeDeleteDialog?.querySelector("[data-delete-confirm]").addEventListener("click", (event) => {
+  if (!employeeDeleteForm || event.currentTarget.disabled) return;
+  event.currentTarget.disabled = true;
+  event.currentTarget.textContent = "Menghapus?";
+  employeeDeleteForm.submit();
+});
+async function openEmployeeDeleteDialog(form) {
+  if (!employeeDeleteDialog) return;
+  const request = ++employeeDeleteRequest;
+  employeeDeleteForm = form;
+  const name = employeeDeleteDialog.querySelector("[data-delete-employee-name]");
+  const status = employeeDeleteDialog.querySelector("[data-delete-status]");
+  const relations = employeeDeleteDialog.querySelector("[data-delete-relations]");
+  const items = employeeDeleteDialog.querySelector("[data-delete-items]");
+  const confirm = employeeDeleteDialog.querySelector("[data-delete-confirm]");
+  name.textContent = form.closest("tr")?.querySelector("strong")?.textContent ?? "Karyawan";
+  status.textContent = "Memuat data terkait?";
+  relations.hidden = true;
+  items.replaceChildren();
+  confirm.disabled = true;
+  confirm.textContent = "Hapus permanen";
+  employeeDeleteDialog.showModal();
+  employeeDeleteDialog.querySelector("[data-delete-cancel]").focus();
+  if (!form.dataset.employeeDeletePreview) {
+    status.textContent = form.dataset.confirm;
+    confirm.disabled = false;
+    return;
+  }
+  try {
+    const response = await fetch(form.dataset.employeeDeletePreview, { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error("Preview gagal");
+    const preview = await response.json();
+    if (request !== employeeDeleteRequest || !employeeDeleteDialog.open) return;
+    name.textContent = preview.name;
+    preview.items.forEach(item => {
+      const row = document.createElement("li");
+      row.className = "flex items-start justify-between gap-4 px-4 py-3 text-sm";
+      const label = document.createElement("span");
+      label.className = "min-w-0 leading-6 text-slate-600";
+      label.textContent = item.label;
+      const count = document.createElement("span");
+      count.className = "shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold tabular-nums text-slate-700";
+      count.textContent = String(item.count);
+      row.append(label, count);
+      items.append(row);
+    });
+    relations.hidden = false;
+    status.textContent = "Berikut jumlah data yang terhubung dengan karyawan ini.";
+    confirm.disabled = false;
+  } catch {
+    if (request !== employeeDeleteRequest || !employeeDeleteDialog.open) return;
+    status.textContent = "Data terkait gagal dimuat. Tutup modal lalu coba kembali. Karyawan belum dihapus.";
+  }
+}
+
 document.querySelectorAll("form[data-confirm]").forEach((form) => {
   const deleteButton = form.querySelector("button");
   if (deleteButton && !deleteButton.title) deleteButton.title = deleteButton.disabled ? "Data dilindungi" : "Hapus";
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
+    if (form.hasAttribute("data-employee-delete")) {
+      openEmployeeDeleteDialog(form);
+      return;
+    }
+    const confirmationText = form.dataset.confirm;
     if (typeof Swal === "undefined") {
-      if (window.confirm(form.dataset.confirm)) form.submit();
+      if (window.confirm(confirmationText)) form.submit();
       return;
     }
 
@@ -1005,7 +1072,7 @@ document.querySelectorAll("form[data-confirm]").forEach((form) => {
     try {
     const result = await Swal.fire({
       title: "Hapus data?",
-      text: form.dataset.confirm,
+      text: confirmationText,
       icon: "warning",
       showCancelButton: true,
       confirmButtonText: "Ya, hapus",
@@ -1098,7 +1165,10 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
         ? `fa-solid ${numericSortDirection === 1 ? 'fa-arrow-up-short-wide' : 'fa-arrow-down-wide-short'} text-orange-500`
         : 'fa-solid fa-sort text-slate-400';
     });
-    button.setAttribute('aria-label', `${button.dataset.sortLabel}: ${numericSortDirection === 1 ? 'kecil ke besar' : 'besar ke kecil'}. Klik untuk membalik urutan.`);
+    const orderLabel = button.dataset.sortType === 'date'
+      ? (numericSortDirection === 1 ? 'tanggal mulai terlama ke terbaru' : 'tanggal mulai terbaru ke terlama')
+      : (numericSortDirection === 1 ? 'kecil ke besar' : 'besar ke kecil');
+    button.setAttribute('aria-label', `${button.dataset.sortLabel}: ${orderLabel}. Klik untuk membalik urutan.`);
     applyAccessFilter(true);
   }));
   findingsSort?.addEventListener('click', () => {
@@ -1252,7 +1322,9 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
         const a = left.dataset[key], b = right.dataset[key];
         if (a === '' && b !== '') return 1;
         if (b === '' && a !== '') return -1;
-        return (Number(a) - Number(b)) * (numericSortKey ? numericSortDirection : findingsDirection) || rows.indexOf(left) - rows.indexOf(right);
+        const isDate = numericSortButtons.some(button => button.dataset.sortNumber === key && button.dataset.sortType === 'date');
+        const difference = isDate ? (a ?? '').localeCompare(b ?? '') : Number(a) - Number(b);
+        return difference * (numericSortKey ? numericSortDirection : findingsDirection) || rows.indexOf(left) - rows.indexOf(right);
       });
       filteredRows.forEach(row => row.parentElement.insertBefore(row, empty));
     }

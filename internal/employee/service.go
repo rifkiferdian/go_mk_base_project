@@ -20,9 +20,37 @@ var (
 
 type Service struct{ repository *Repository }
 
-func NewService(r *Repository) *Service                            { return &Service{repository: r} }
-func (s *Service) Employees(c context.Context) ([]Employee, error) { return s.repository.Employees(c) }
-func (s *Service) Profiles(c context.Context) ([]Profile, error)   { return s.repository.Profiles(c) }
+func NewService(r *Repository) *Service { return &Service{repository: r} }
+func (s *Service) Employees(c context.Context) ([]Employee, error) {
+	items, err := s.repository.Employees(c)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().In(time.FixedZone("WIB", 7*60*60))
+	for i := range items {
+		items[i].WorkingMonth = workingMonth(items[i].AssignmentStartedAt, items[i].EmploymentEndedAt, now)
+	}
+	return items, nil
+}
+
+// Use calendar months, matching the training month suggested on assessment forms.
+func workingMonth(startedAt, endedAt string, now time.Time) int {
+	location := time.FixedZone("WIB", 7*60*60)
+	now = now.In(location)
+	start, err := time.ParseInLocation("2006-01-02", startedAt, location)
+	if err != nil || start.After(now) {
+		return 0
+	}
+	end, err := time.ParseInLocation("2006-01-02", endedAt, location)
+	if err == nil && end.Before(now) {
+		now = end
+	}
+	if now.Before(start) {
+		return 0
+	}
+	return (now.Year()-start.Year())*12 + int(now.Month()-start.Month()) + 1
+}
+func (s *Service) Profiles(c context.Context) ([]Profile, error) { return s.repository.Profiles(c) }
 func (s *Service) Assignments(c context.Context) ([]Assignment, error) {
 	return s.repository.Assignments(c)
 }
@@ -76,6 +104,9 @@ func (s *Service) validEmployeeAssignment(c context.Context, x EmployeeInput) bo
 	return err == nil && matches
 }
 func (s *Service) DeleteEmployee(c context.Context, id uint64) error {
+	if storescope.All(c) {
+		return dbErr(s.repository.deleteEmployeeWithRelations(c, id))
+	}
 	x, e := s.repository.Employee(c, id)
 	if e != nil {
 		return e
