@@ -994,7 +994,8 @@ employeeDeleteDialog?.addEventListener("close", () => {
 employeeDeleteDialog?.querySelector("[data-delete-confirm]").addEventListener("click", (event) => {
   if (!employeeDeleteForm || event.currentTarget.disabled) return;
   event.currentTarget.disabled = true;
-  event.currentTarget.textContent = "Menghapus?";
+  event.currentTarget.querySelector("[data-delete-confirm-label]").textContent = "Menghapus?";
+  event.currentTarget.querySelector("[data-delete-confirm-icon]").className = "fa-solid fa-spinner fa-spin mr-2";
   employeeDeleteForm.submit();
 });
 async function openEmployeeDeleteDialog(form) {
@@ -1011,7 +1012,8 @@ async function openEmployeeDeleteDialog(form) {
   relations.hidden = true;
   items.replaceChildren();
   confirm.disabled = true;
-  confirm.textContent = "Hapus permanen";
+  confirm.querySelector("[data-delete-confirm-label]").textContent = "Hapus permanen";
+  confirm.querySelector("[data-delete-confirm-icon]").className = "fa-solid fa-trash-can mr-2";
   employeeDeleteDialog.showModal();
   employeeDeleteDialog.querySelector("[data-delete-cancel]").focus();
   if (!form.dataset.employeeDeletePreview) {

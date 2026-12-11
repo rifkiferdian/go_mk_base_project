@@ -812,3 +812,21 @@ dialog[id^="assessmentDetail"] > div::-webkit-scrollbar-thumb {
   .hrd-input-table td:first-child { position: absolute; right: 1rem; top: .75rem; color: #cbd5e1; }
   .hrd-input-table td:nth-child(2) { padding-right: 2rem; font-size: .875rem; }
 }
+
+/* Keep the destructive action legible in both loading and ready states. */
+#employeeDeleteDialog [data-delete-confirm] {
+  background-color: #dc2626;
+  color: #fff;
+  border: 1px solid #b91c1c;
+  opacity: 1;
+}
+#employeeDeleteDialog [data-delete-confirm]:hover:not(:disabled) {
+  background-color: #b91c1c;
+}
+#employeeDeleteDialog [data-delete-confirm]:disabled {
+  background-color: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #475569;
+  opacity: 1;
+  cursor: not-allowed;
+}
