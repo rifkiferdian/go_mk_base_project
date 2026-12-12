@@ -77,3 +77,7 @@ Jalankan `000025_supervisor_swaps.up.sql` sebelum memakai fitur Tukar SPV pada m
 ## Migrasi 000027
 
 Jalankan `000027_trainee_special_deductions.up.sql` sebelum menggunakan potongan khusus pada Aturan Skor dan Penilaian Trainee Khusus. Setiap pilihan skor dapat memiliki persentase potongan 0–100%; jika lebih dari satu pilihan memicu potongan, penilaian memakai persentase tertinggi. Migrasi mengatur satu temuan pada soal layanan PM PEN. TAS menjadi potongan 100% untuk bulan 1–6 dan menyimpan snapshot potongan pada penilaian.
+
+## Migrasi 000028
+
+Jalankan `000028_trainee_assessment_admin_hrd_access.up.sql` untuk menambah permission `trainee_assessments.view_all`. Permission ini menentukan apakah daftar dan form Penilaian Trainee Khusus menampilkan seluruh karyawan pada store yang diizinkan; tanpa permission, hanya bawahan langsung yang muncul. Migrasi memberi permission tersebut kepada role superadmin, admin, dan HRD yang tersedia, serta izin membuka/menginput penilaian kepada admin dan HRD. Permission dapat diubah melalui menu Role tanpa mengubah kode.

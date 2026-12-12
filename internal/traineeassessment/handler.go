@@ -1,12 +1,14 @@
 package traineeassessment
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"github.com/gin-gonic/gin"
 	"log/slog"
 	"mksiaga/internal/auth"
 	"mksiaga/internal/navigation"
+	"mksiaga/internal/storescope"
 	"net/http"
 	"net/url"
 	"sort"
@@ -22,16 +24,59 @@ type Handler struct {
 }
 
 func NewHandler(a string, s *Service, n *navigation.Service) *Handler { return &Handler{a, s, n} }
+func (h *Handler) assessmentContext(c *gin.Context, userID uint64) (context.Context, error) {
+	u, _ := auth.CurrentUser(c)
+	userStoreID, err := strconv.ParseUint(u.UserStoreID, 10, 64)
+	if err != nil {
+		return nil, err
+	}
+	allowed, err := auth.HasPermission(c.Request.Context(), h.service.repository.db, userID, userStoreID, "trainee_assessments.view_all")
+	if err != nil {
+		return nil, err
+	}
+	ctx := c.Request.Context()
+	if !allowed {
+		return withWideAccess(ctx, false), nil
+	}
+	wideScope, err := auth.PermissionStoreScope(ctx, h.service.repository.db, u.ID, "trainee_assessments.view_all")
+	if err != nil {
+		return nil, err
+	}
+	baseScope, _ := ctx.Value(storescope.Key).(storescope.Scope)
+	if !baseScope.All && !wideScope.All {
+		permitted := make(map[uint64]bool, len(wideScope.IDs))
+		for _, id := range wideScope.IDs {
+			permitted[id] = true
+		}
+		var ids []uint64
+		for _, id := range baseScope.IDs {
+			if permitted[id] {
+				ids = append(ids, id)
+			}
+		}
+		wideScope.IDs = ids
+	}
+	if baseScope.All {
+		wideScope.All = true
+	}
+	ctx = storescope.With(ctx, wideScope)
+	return withWideAccess(ctx, wideScope.All || len(wideScope.IDs) > 0), nil
+}
 func (h *Handler) Index(c *gin.Context) {
 	u, _ := auth.CurrentUser(c)
 	uid, _ := strconv.ParseUint(u.ID, 10, 64)
-	filter := monthlyFilter(c.Query("month"), c.Query("year"), time.Now())
-	items, e := h.service.Monthly(c, uid, u.RoleName, filter)
+	accessCtx, e := h.assessmentContext(c, uid)
 	if e != nil {
 		h.fail(c, e)
 		return
 	}
-	years, e := h.service.AssessmentYears(c, uid, u.RoleName)
+	filter := monthlyFilter(c.Query("month"), c.Query("year"), time.Now())
+	items, e := h.service.Monthly(accessCtx, uid, u.RoleName, filter)
+	if e != nil {
+		h.fail(c, e)
+		return
+	}
+	years, e := h.service.AssessmentYears(accessCtx, uid, u.RoleName)
 	if e != nil {
 		h.fail(c, e)
 		return
@@ -50,6 +95,15 @@ func (h *Handler) Index(c *gin.Context) {
 	if e != nil {
 		h.fail(c, e)
 		return
+	}
+	if canInput {
+		canInput = false
+		for _, item := range items {
+			if item.CanAssess {
+				canInput = true
+				break
+			}
+		}
 	}
 	pending, final := 0, 0
 	for _, x := range items {
@@ -116,8 +170,17 @@ func (h *Handler) Edit(c *gin.Context) {
 func (h *Handler) form(c *gin.Context, id uint64) {
 	u, _ := auth.CurrentUser(c)
 	uid, _ := strconv.ParseUint(u.ID, 10, 64)
-	f, e := h.service.Form(c, id, uid, u.RoleName)
+	accessCtx, e := h.assessmentContext(c, uid)
 	if e != nil {
+		h.fail(c, e)
+		return
+	}
+	f, e := h.service.Form(accessCtx, id, uid, u.RoleName)
+	if e != nil {
+		if errors.Is(e, sql.ErrNoRows) {
+			h.redirect(c, "error", "not-found")
+			return
+		}
 		if errors.Is(e, ErrFinal) {
 			h.redirect(c, "error", "final")
 			return
@@ -140,17 +203,22 @@ func (h *Handler) form(c *gin.Context, id uint64) {
 	if date, err := time.Parse("2006-01-02", f.Assessment.AssessmentDate); err == nil {
 		backURL += "?" + url.Values{"month": {strconv.Itoa(int(date.Month()))}, "year": {strconv.Itoa(date.Year())}}.Encode()
 	}
-	h.render(c, "trainee_assessment/form.html", gin.H{"Title": map[bool]string{true: "Edit Penilaian", false: "Input Penilaian"}[f.Editing], "Form": f, "BackURL": backURL})
+	h.render(c, "trainee_assessment/form.html", gin.H{"Title": map[bool]string{true: "Edit Penilaian", false: "Input Penilaian"}[f.Editing], "Form": f, "BackURL": backURL, "WideAccess": wideAccess(accessCtx)})
 }
 func (h *Handler) Create(c *gin.Context) {
 	u, _ := auth.CurrentUser(c)
 	uid, _ := strconv.ParseUint(u.ID, 10, 64)
+	accessCtx, err := h.assessmentContext(c, uid)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
 	x, ok := input(c)
 	if !ok {
 		h.redirect(c, "error", "invalid")
 		return
 	}
-	_, e := h.service.Create(c, uid, u.Name, u.RoleName, x)
+	_, e := h.service.Create(accessCtx, uid, u.Name, u.RoleName, x)
 	h.result(c, e, "created")
 }
 func (h *Handler) Update(c *gin.Context) {
@@ -161,12 +229,17 @@ func (h *Handler) Update(c *gin.Context) {
 	}
 	u, _ := auth.CurrentUser(c)
 	uid, _ := strconv.ParseUint(u.ID, 10, 64)
+	accessCtx, err := h.assessmentContext(c, uid)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
 	x, ok := input(c)
 	if !ok {
 		h.redirect(c, "error", "invalid")
 		return
 	}
-	_, e := h.service.Update(c, id, uid, u.Name, u.RoleName, x)
+	_, e := h.service.Update(accessCtx, id, uid, u.Name, u.RoleName, x)
 	h.result(c, e, "updated")
 }
 func (h *Handler) Delete(c *gin.Context) {

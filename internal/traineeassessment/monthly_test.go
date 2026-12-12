@@ -65,7 +65,7 @@ func TestMonthlyPageLinksPendingEmployeeToSelectedPeriod(t *testing.T) {
 	for _, canInput := range []bool{false, true} {
 		w := httptest.NewRecorder()
 		data := map[string]any{"Filter": ListFilter{Month: 11, Year: 2026}, "Years": []int{2026}, "CanInput": canInput,
-			"Assessments": []Assessment{{TraineeEmployeeID: 2, EmployeeName: "Ani", Status: "unreviewed", HasQuestions: true}, {ID: 9, TraineeEmployeeID: 1, EmployeeName: "Budi", Status: "final"}}}
+			"Assessments": []Assessment{{TraineeEmployeeID: 2, EmployeeName: "Ani", Status: "unreviewed", HasQuestions: true, CanAssess: true}, {ID: 9, TraineeEmployeeID: 1, EmployeeName: "Budi", Status: "final"}}}
 		if err := renderer.Instance("trainee_assessment/index.html", data).Render(w); err != nil {
 			t.Fatal(err)
 		}
@@ -74,6 +74,22 @@ func TestMonthlyPageLinksPendingEmployeeToSelectedPeriod(t *testing.T) {
 		if strings.Contains(body, link) != canInput || !strings.Contains(body, "Belum dinilai") || !strings.Contains(body, "Sudah dinilai") || strings.Contains(body, "assessmentDetail0") {
 			t.Fatalf("invalid monthly page (canInput=%v): %s", canInput, body)
 		}
+	}
+}
+
+func TestMonthlyPageDoesNotOfferInputForOtherSupervisorsEmployee(t *testing.T) {
+	renderer, err := view.New("../../web/templates")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	data := map[string]any{"Filter": ListFilter{Month: 12, Year: 2026}, "Years": []int{2026}, "CanInput": true,
+		"Assessments": []Assessment{{TraineeEmployeeID: 2, EmployeeName: "Bukan bawahan", Status: "unreviewed", HasQuestions: true}}}
+	if err := renderer.Instance("trainee_assessment/index.html", data).Render(w); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(w.Body.String(), "/assessments/new?employee_id=2") || !strings.Contains(w.Body.String(), "Hanya atasan langsung") {
+		t.Fatal("input action was shown for an employee outside the supervisor's team")
 	}
 }
 

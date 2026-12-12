@@ -27,8 +27,18 @@ func allAccess(roles string) bool {
 	}
 	return false
 }
+
+type wideAccessContextKey struct{}
+
+func withWideAccess(ctx context.Context, allowed bool) context.Context {
+	return context.WithValue(ctx, wideAccessContextKey{}, allowed)
+}
+func wideAccess(ctx context.Context) bool {
+	allowed, _ := ctx.Value(wideAccessContextKey{}).(bool)
+	return allowed
+}
 func (s *Service) List(c context.Context, uid uint64, roles string, filter ListFilter) ([]Assessment, error) {
-	items, err := s.repository.Assessments(c, uid, allAccess(roles), filter)
+	items, err := s.repository.Assessments(c, uid, wideAccess(c), filter)
 	if err != nil {
 		return nil, err
 	}
@@ -41,10 +51,10 @@ func (s *Service) List(c context.Context, uid uint64, roles string, filter ListF
 	return items, nil
 }
 func (s *Service) AssessmentYears(c context.Context, uid uint64, roles string) ([]int, error) {
-	return s.repository.AssessmentYears(c, uid, allAccess(roles))
+	return s.repository.AssessmentYears(c, uid, wideAccess(c))
 }
 func (s *Service) Form(c context.Context, id, uid uint64, roles string) (FormData, error) {
-	trainees, e := s.repository.Trainees(c, uid, allAccess(roles))
+	trainees, e := s.repository.Trainees(c, uid, wideAccess(c))
 	if e != nil {
 		return FormData{}, e
 	}
@@ -60,12 +70,22 @@ func (s *Service) Form(c context.Context, id, uid uint64, roles string) (FormDat
 	if id == 0 {
 		return f, nil
 	}
-	a, e := s.repository.Assessment(c, id, uid, allAccess(roles))
+	a, e := s.repository.Assessment(c, id, uid, wideAccess(c))
 	if e != nil {
 		return f, e
 	}
 	if a.Status == "final" {
 		return f, ErrFinal
+	}
+	allowed := false
+	for _, trainee := range trainees {
+		if trainee.EmployeeID == a.TraineeEmployeeID {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
+		return f, sql.ErrNoRows
 	}
 	scores, e := s.repository.DetailScores(c, id)
 	if e != nil {
@@ -85,10 +105,10 @@ func (s *Service) Create(c context.Context, uid uint64, name, roles string, x In
 	if e := s.prepare(c, uid, roles, &x); e != nil {
 		return 0, e
 	}
-	return s.saveErr(s.repository.Create(c, uid, name, x, allAccess(roles)))
+	return s.saveErr(s.repository.Create(c, uid, name, x, wideAccess(c)))
 }
 func (s *Service) Update(c context.Context, id, uid uint64, name, roles string, x Input) (uint64, error) {
-	old, e := s.repository.Assessment(c, id, uid, allAccess(roles))
+	old, e := s.repository.Assessment(c, id, uid, wideAccess(c))
 	if e != nil {
 		return 0, e
 	}
@@ -98,7 +118,7 @@ func (s *Service) Update(c context.Context, id, uid uint64, name, roles string, 
 	if e = s.prepare(c, uid, roles, &x); e != nil {
 		return 0, e
 	}
-	return s.saveErr(s.repository.Update(c, id, uid, name, x, allAccess(roles)))
+	return s.saveErr(s.repository.Update(c, id, uid, name, x, wideAccess(c)))
 }
 func (s *Service) Delete(c context.Context, id, uid uint64, roles string) error {
 	if !allAccess(roles) {
@@ -119,7 +139,7 @@ func (s *Service) saveErr(id uint64, e error) (uint64, error) {
 	return id, e
 }
 func (s *Service) prepare(ctx context.Context, uid uint64, roles string, x *Input) error {
-	trainees, err := s.repository.Trainees(ctx, uid, allAccess(roles))
+	trainees, err := s.repository.Trainees(ctx, uid, wideAccess(ctx))
 	if err != nil {
 		return err
 	}

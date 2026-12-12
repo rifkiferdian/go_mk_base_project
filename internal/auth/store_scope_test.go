@@ -107,6 +107,18 @@ func TestStoreMembershipAndPermissionIsolation(t *testing.T) {
 	if _, e = db.Exec(`INSERT INTO user_store_roles VALUES(11,2)`); e != nil {
 		t.Fatal(e)
 	}
+	granted, e := HasPermission(context.Background(), db, 1, 11, "hrd_assessments.view")
+	if e != nil || !granted {
+		t.Fatalf("explicit permission was not found: %v", e)
+	}
+	granted, e = HasPermission(context.Background(), db, 1, 12, "hrd_assessments.view")
+	if e != nil || granted {
+		t.Fatalf("inactive membership retained permission: %v", e)
+	}
+	granted, e = HasPermission(context.Background(), db, 1, 11, "trainee_assessments.view_all")
+	if e != nil || granted {
+		t.Fatalf("role name bypassed missing permission: %v", e)
+	}
 	w = httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest("GET", "/admin-scope", nil))
 	if w.Code != 200 {

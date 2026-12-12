@@ -6,6 +6,7 @@ type Assessment struct {
 	CurrentPositionID                                                                       uint64
 	StartedAt                                                                               string
 	HasQuestions                                                                            bool
+	CanAssess                                                                               bool
 	NotStartedYet                                                                           bool
 	ID, TraineeEmployeeID, TrainingMonth                                                    uint64
 	EmployeeNumber, EmployeeName, PositionName, DepartmentName, StoreName, EmploymentStatus string

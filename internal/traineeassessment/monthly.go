@@ -54,11 +54,19 @@ func (s *Service) Monthly(ctx context.Context, uid uint64, roles string, filter 
 	if err != nil {
 		return nil, err
 	}
-	trainees, err := s.repository.Trainees(ctx, uid, allAccess(roles))
+	wide := wideAccess(ctx)
+	trainees, err := s.repository.Trainees(ctx, uid, wide)
 	if err != nil {
 		return nil, err
 	}
 	items = monthlyRoster(items, trainees)
+	allowedIDs := make(map[uint64]bool, len(trainees))
+	for _, trainee := range trainees {
+		allowedIDs[trainee.EmployeeID] = true
+	}
+	for i := range items {
+		items[i].CanAssess = allowedIDs[items[i].TraineeEmployeeID]
+	}
 	assessmentDate := time.Date(filter.Year, time.Month(filter.Month), 1, 0, 0, 0, 0, time.FixedZone("WIB", 7*3600))
 	now := time.Now().In(assessmentDate.Location())
 	if filter.Year == now.Year() && filter.Month == int(now.Month()) {
