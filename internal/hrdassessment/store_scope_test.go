@@ -100,6 +100,16 @@ func TestHRDStoreIsolation(t *testing.T) {
 			t.Fatalf("company filter %s: status %d, expected employee present=%v", tc.company, w.Code, tc.present)
 		}
 	}
+	for _, tc := range []struct {
+		status  string
+		present bool
+	}{{"trainee", true}, {"contract", false}} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", "/combined?period=2026-12&employment_status="+tc.status, nil))
+		if w.Code != 200 || strings.Contains(w.Body.String(), "Allowed employee") != tc.present {
+			t.Fatalf("employment filter %s: status %d, expected employee present=%v", tc.status, w.Code, tc.present)
+		}
+	}
 	r.GET("/detail/:id", h.Detail)
 	r.GET("/edit/:id", h.Form)
 	for _, tc := range []struct {
