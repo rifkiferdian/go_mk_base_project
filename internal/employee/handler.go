@@ -3,6 +3,7 @@ package employee
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -250,7 +251,14 @@ func (h *Handler) ReportingLines(c *gin.Context) {
 			current++
 		}
 	}
-	h.render(c, "employee/reporting_lines.html", "employee-reporting-lines", gin.H{"Title": "Struktur Supervisi", "ReportingLines": items, "Assignments": options, "ReportingCount": len(items), "CurrentCount": current})
+	supervisorAssignments := []Option{}
+	for _, item := range options {
+		assignment, err := h.service.repository.Assignment(c, item.ID)
+		if err == nil && assignment.Current && assignment.JobLevelName == "Supervisor" {
+			supervisorAssignments = append(supervisorAssignments, Option{ID: item.ID, Label: fmt.Sprintf("%s - %s (%s, %s)", assignment.EmployeeNumber, assignment.EmployeeName, assignment.PositionName, assignment.StoreName)})
+		}
+	}
+	h.render(c, "employee/reporting_lines.html", "employee-reporting-lines", gin.H{"Title": "Struktur Supervisi", "ReportingLines": items, "Assignments": options, "SupervisorAssignments": supervisorAssignments, "ReportingCount": len(items), "CurrentCount": current})
 }
 func (h *Handler) CreateReportingLine(c *gin.Context) {
 	if !h.csrf(c, "employee-reporting-lines") {
@@ -362,7 +370,7 @@ func initials(n string) string {
 	return v
 }
 func message(c string) string {
-	return map[string]string{"employee-created": "Karyawan berhasil ditambahkan.", "employee-updated": "Data karyawan berhasil diperbarui.", "employee-deleted": "Karyawan berhasil dihapus.", "profile-created": "Biodata berhasil ditambahkan.", "profile-updated": "Biodata berhasil diperbarui.", "profile-deleted": "Biodata berhasil dihapus.", "assignment-created": "Penempatan berhasil ditambahkan.", "assignment-updated": "Penempatan berhasil diperbarui.", "assignment-deleted": "Penempatan berhasil dihapus.", "reporting-created": "Relasi supervisi berhasil ditambahkan.", "reporting-updated": "Relasi supervisi berhasil diperbarui.", "reporting-deleted": "Relasi supervisi berhasil dihapus.", "invalid": "Data belum lengkap atau periode tidak valid.", "duplicate": "Data aktif atau nomor tersebut sudah digunakan.", "in-use": "Data masih digunakan oleh data lain.", "not-found": "Data tidak ditemukan.", "csrf": "Sesi form berakhir. Muat ulang halaman.", "failed": "Operasi gagal diproses."}[c]
+	return map[string]string{"swapped": "Pertukaran SPV berhasil disimpan.", "employee-created": "Karyawan berhasil ditambahkan.", "employee-updated": "Data karyawan berhasil diperbarui.", "employee-deleted": "Karyawan berhasil dihapus.", "profile-created": "Biodata berhasil ditambahkan.", "profile-updated": "Biodata berhasil diperbarui.", "profile-deleted": "Biodata berhasil dihapus.", "assignment-created": "Penempatan berhasil ditambahkan.", "assignment-updated": "Penempatan berhasil diperbarui.", "assignment-deleted": "Penempatan berhasil dihapus.", "reporting-created": "Relasi supervisi berhasil ditambahkan.", "reporting-updated": "Relasi supervisi berhasil diperbarui.", "reporting-deleted": "Relasi supervisi berhasil dihapus.", "invalid": "Data belum lengkap atau periode tidak valid.", "duplicate": "Data aktif atau nomor tersebut sudah digunakan.", "in-use": "Data masih digunakan oleh data lain.", "not-found": "Data tidak ditemukan.", "csrf": "Sesi form berakhir. Muat ulang halaman.", "failed": "Operasi gagal diproses."}[c]
 }
 
 func companyID(c *gin.Context) uint64 {

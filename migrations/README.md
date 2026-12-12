@@ -70,3 +70,6 @@ Jalankan 000022_employee_profile_company.up.sql sebelum memakai biodata dan lapo
 ## Migrasi 000023
 
 Jalankan 000023_company_master.up.sql setelah migrasi 000022. Migrasi membuat master companies, memindahkan nama PT lama ke master, menghubungkan employee_profiles.company_id, lalu menghapus kolom teks company_name. Menu Master Data > Master PT menyediakan tambah, edit, pencarian, dan hapus PT yang belum dipakai. Kode dan nama PT unik. Permission companies.view/create/update/delete otomatis diberikan ke superadmin; akses role lain diatur melalui modul Role. Form karyawan dan biodata serta filter laporan gabungan memakai ID PT.
+## Migrasi 000025
+
+Jalankan `000025_supervisor_swaps.up.sql` sebelum memakai fitur Tukar SPV pada menu Struktur Supervisi. Migrasi ini menyimpan tanggal efektif, kedua SPV, penempatan asal, jumlah bawahan yang berpindah atasan, dan pengguna yang mencatat pertukaran. Riwayat tetap ada jika data karyawan dihapus.

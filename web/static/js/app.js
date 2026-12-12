@@ -1730,3 +1730,62 @@ if (employeeImportForm) {
   employeeImportForm.addEventListener("submit", event => { event.preventDefault(); send(false); });
   save.addEventListener("click", () => { if (ready) send(true); });
 }
+
+const swapDialog = document.getElementById("swapSupervisorDialog");
+document.querySelector('[data-open-dialog="swapSupervisorDialog"]')?.addEventListener("click", () => {
+  const input = swapDialog?.querySelector('[name="effective_date"]');
+  if (!input) return;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  input.value = `${parts.year}-${parts.month}-${parts.day}`;
+});
+swapDialog?.querySelectorAll("[data-swap-picker]").forEach(picker => {
+  const search = picker.querySelector("[data-swap-search]");
+  const hidden = picker.querySelector("[data-swap-id]");
+  const list = picker.querySelector("[data-swap-options]");
+  const options = [...picker.querySelectorAll("[data-swap-option]")];
+  const empty = picker.querySelector("[data-swap-empty]");
+  const update = () => {
+    const query = search.value.trim().toLocaleLowerCase("id-ID");
+    let matches = 0;
+    options.forEach(option => {
+      const visible = option.dataset.label.toLocaleLowerCase("id-ID").includes(query);
+      option.hidden = !visible;
+      if (visible) matches++;
+    });
+    empty.hidden = matches !== 0;
+  };
+  search.addEventListener("focus", () => { if (hidden.value) return; update(); list.hidden = false; search.setAttribute("aria-expanded", "true"); });
+  search.addEventListener("input", () => { hidden.value = ""; search.setCustomValidity(""); update(); list.hidden = false; search.setAttribute("aria-expanded", "true"); });
+  options.forEach(option => option.addEventListener("click", () => {
+    search.value = option.dataset.label;
+    hidden.value = option.dataset.id;
+    search.setCustomValidity("");
+    list.hidden = true;
+    search.setAttribute("aria-expanded", "false");
+    search.focus({ preventScroll: true });
+  }));
+  document.addEventListener("pointerdown", event => { if (!picker.contains(event.target)) { list.hidden = true; search.setAttribute("aria-expanded", "false"); } });
+  search.addEventListener("keydown", event => {
+    if (event.key === "Escape") { list.hidden = true; search.setAttribute("aria-expanded", "false"); }
+    if (event.key === "ArrowDown" && !list.hidden) { const first = options.find(option => !option.hidden); if (first) { event.preventDefault(); first.focus(); } }
+  });
+  list.addEventListener("keydown", event => { if (event.key === "Escape") { list.hidden = true; search.focus(); } });
+});
+swapDialog?.querySelector("form")?.addEventListener("submit", event => {
+  const pickers = [...swapDialog.querySelectorAll("[data-swap-picker]")];
+  for (const picker of pickers) {
+    const search = picker.querySelector("[data-swap-search]");
+    if (!picker.querySelector("[data-swap-id]").value) {
+      event.preventDefault();
+      search.setCustomValidity("Pilih SPV dari hasil pencarian.");
+      search.reportValidity();
+      return;
+    }
+  }
+  if (pickers[0].querySelector("[data-swap-id]").value === pickers[1].querySelector("[data-swap-id]").value) {
+    event.preventDefault();
+    const search = pickers[1].querySelector("[data-swap-search]");
+    search.setCustomValidity("Pilih dua SPV yang berbeda.");
+    search.reportValidity();
+  }
+});
