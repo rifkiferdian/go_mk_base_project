@@ -65,7 +65,7 @@ func TestMonthlyPageLinksPendingEmployeeToSelectedPeriod(t *testing.T) {
 	for _, canInput := range []bool{false, true} {
 		w := httptest.NewRecorder()
 		data := map[string]any{"Filter": ListFilter{Month: 11, Year: 2026}, "Years": []int{2026}, "CanInput": canInput,
-			"Assessments": []Assessment{{TraineeEmployeeID: 2, EmployeeName: "Ani", Status: "unreviewed"}, {ID: 9, TraineeEmployeeID: 1, EmployeeName: "Budi", Status: "final"}}}
+			"Assessments": []Assessment{{TraineeEmployeeID: 2, EmployeeName: "Ani", Status: "unreviewed", HasQuestions: true}, {ID: 9, TraineeEmployeeID: 1, EmployeeName: "Budi", Status: "final"}}}
 		if err := renderer.Instance("trainee_assessment/index.html", data).Render(w); err != nil {
 			t.Fatal(err)
 		}

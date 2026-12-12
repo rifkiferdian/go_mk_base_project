@@ -37,7 +37,7 @@ type Assignment struct {
 type ReportingLine struct {
 	ID, EmployeeAssignmentID, SupervisorAssignmentID     uint64
 	EmployeeNumber, EmployeeName, EmployeePosition       string
-	EmployeeDepartment, EmployeeStore                    string
+	EmployeeDepartment, EmployeeStore, EmploymentStatus  string
 	SupervisorNumber, SupervisorName, SupervisorPosition string
 	StartedAt, EndedAt                                   string
 	Current                                              bool

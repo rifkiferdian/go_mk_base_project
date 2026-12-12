@@ -247,6 +247,26 @@ document.querySelectorAll("[data-filter-row] [data-edit-employee]").forEach((but
 
 const dashboardSidebar = document.getElementById("dashboardSidebar");
 const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+const sidebarNavigation = document.getElementById("sidebarNavigation");
+if (sidebarNavigation) {
+  const scrollKey = "mksiaga.sidebar.scrollTop";
+  try {
+    const previous = Number(sessionStorage.getItem(scrollKey));
+    if (Number.isFinite(previous) && previous > 0) {
+      sidebarNavigation.scrollTop = previous;
+      requestAnimationFrame(() => { sidebarNavigation.scrollTop = previous; });
+    }
+  } catch { /* Storage can be unavailable in private browsing. */ }
+  const rememberSidebarPosition = () => {
+    try { sessionStorage.setItem(scrollKey, String(sidebarNavigation.scrollTop)); } catch { /* Keep navigation usable without storage. */ }
+  };
+  sidebarNavigation.addEventListener("scroll", rememberSidebarPosition, { passive: true });
+  sidebarNavigation.addEventListener("click", event => {
+    if (event.target.closest("a[href]")) rememberSidebarPosition();
+  });
+  window.addEventListener("pagehide", rememberSidebarPosition);
+}
+
 
 function setSidebar(open) {
   if (!dashboardSidebar || !sidebarBackdrop) return;
@@ -1190,14 +1210,15 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   let currentPage = 1;
   let showAllRows = filter.dataset.showAll === "true";
   const showAllControl = filter.querySelector("[data-filter-show-all]");
+  const showAllLabel = showAllControl?.querySelector("[data-filter-show-all-label]") ?? showAllControl;
   if (showAllControl && showAllRows) {
     showAllControl.setAttribute("aria-pressed", "true");
-    showAllControl.textContent = "Gunakan pagination";
+    showAllLabel.textContent = "Gunakan pagination";
   }
   showAllControl?.addEventListener("click", () => {
     showAllRows = !showAllRows;
     showAllControl.setAttribute("aria-pressed", String(showAllRows));
-    showAllControl.textContent = showAllRows ? "Gunakan pagination" : "Tampilkan semua data";
+    showAllLabel.textContent = showAllRows ? "Gunakan pagination" : "Tampilkan semua data";
     applyAccessFilter(true);
   });
 

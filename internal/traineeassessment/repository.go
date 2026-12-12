@@ -30,7 +30,7 @@ func (r *Repository) ResultCategories(ctx context.Context) ([]ResultCategory, er
 }
 
 func (r *Repository) Assessments(ctx context.Context, userID uint64, all bool, filter ListFilter) ([]Assessment, error) {
-	q := `SELECT a.id,a.trainee_employee_id,a.employee_number,a.employee_name,COALESCE(a.trainee_position_name,''),a.department_name,a.store_name,a.training_month,DATE_FORMAT(a.assessment_date,'%Y-%m-%d'),COALESCE(a.notes,''),a.status,a.assessor_name,COALESCE(a.assessor_position_name,''),COALESCE(v.total_score,0),COALESCE(v.total_weight,0),COALESCE(v.average_score,0),COALESCE(v.rating,''),COALESCE(v.scored_count,0),COALESCE(v.criterion_count,0) FROM trainee_assessments a LEFT JOIN trainee_assessment_results v ON v.assessment_id=a.id`
+	q := `SELECT a.id,a.trainee_employee_id,a.employee_number,a.employee_name,COALESCE(a.trainee_position_name,''),a.department_name,a.store_name,COALESCE(ep.employment_status,''),a.training_month,DATE_FORMAT(a.assessment_date,'%Y-%m-%d'),COALESCE(a.notes,''),a.status,a.assessor_name,COALESCE(a.assessor_position_name,''),COALESCE(v.total_score,0),COALESCE(v.total_weight,0),COALESCE(v.average_score,0),COALESCE(v.rating,''),COALESCE(v.scored_count,0),COALESCE(v.criterion_count,0) FROM trainee_assessments a LEFT JOIN employee_profiles ep ON ep.employee_id=a.trainee_employee_id LEFT JOIN trainee_assessment_results v ON v.assessment_id=a.id`
 	args := []any{}
 	conditions := []string{storescope.SQL(ctx, "a.store_id")}
 	if !all {
@@ -58,7 +58,7 @@ func (r *Repository) Assessments(ctx context.Context, userID uint64, all bool, f
 	var out []Assessment
 	for rows.Next() {
 		var x Assessment
-		if e = rows.Scan(&x.ID, &x.TraineeEmployeeID, &x.EmployeeNumber, &x.EmployeeName, &x.PositionName, &x.DepartmentName, &x.StoreName, &x.TrainingMonth, &x.AssessmentDate, &x.Notes, &x.Status, &x.AssessorName, &x.AssessorPosition, &x.TotalScore, &x.TotalWeight, &x.AverageScore, &x.Rating, &x.ScoredCount, &x.CriterionCount); e != nil {
+		if e = rows.Scan(&x.ID, &x.TraineeEmployeeID, &x.EmployeeNumber, &x.EmployeeName, &x.PositionName, &x.DepartmentName, &x.StoreName, &x.EmploymentStatus, &x.TrainingMonth, &x.AssessmentDate, &x.Notes, &x.Status, &x.AssessorName, &x.AssessorPosition, &x.TotalScore, &x.TotalWeight, &x.AverageScore, &x.Rating, &x.ScoredCount, &x.CriterionCount); e != nil {
 			return nil, e
 		}
 		out = append(out, x)
@@ -342,4 +342,10 @@ func nullString(v sql.NullString) any {
 		return v.String
 	}
 	return nil
+}
+
+func (r *Repository) findRubric(ctx context.Context, positionID uint64, status string, month uint64) (uint64, error) {
+	var id uint64
+	err := r.db.QueryRowContext(ctx, `SELECT b.id FROM trainee_assessment_rubrics b WHERE b.position_id=? AND b.is_active=1 AND b.month_from<=? AND EXISTS(SELECT 1 FROM trainee_assessment_score_rules sr JOIN trainee_assessment_criteria c ON c.id=sr.criterion_id WHERE sr.rubric_id=b.id AND c.employment_status=? AND EXISTS(SELECT 1 FROM trainee_assessment_criterion_positions cp WHERE cp.criterion_id=c.id AND cp.position_id=b.position_id)) ORDER BY b.month_from DESC,COALESCE(b.month_to,65535) DESC,b.id DESC LIMIT 1`, positionID, month, status).Scan(&id)
+	return id, err
 }

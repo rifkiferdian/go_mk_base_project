@@ -72,9 +72,37 @@ func (h *Handler) Index(c *gin.Context) {
 	} else {
 		status = ""
 	}
+	employment := c.Query("employment")
+	if employment != "" {
+		allowed := map[string]bool{"trainee": true, "probation": true, "contract": true, "permanent": true, "daily_worker": true, "post_retirement_daily_worker": true, "unset": true}
+		if allowed[employment] {
+			filtered := make([]Assessment, 0, len(items))
+			for _, item := range items {
+				if item.EmploymentStatus == employment || (employment == "unset" && item.EmploymentStatus == "") {
+					filtered = append(filtered, item)
+				}
+			}
+			items = filtered
+		} else {
+			employment = ""
+		}
+	}
+	questions := c.Query("questions")
+	if questions == "missing" || questions == "available" {
+		filtered := make([]Assessment, 0, len(items))
+		for _, item := range items {
+			missing := item.Status == "unreviewed" && !item.HasQuestions
+			if (questions == "missing" && missing) || (questions == "available" && !missing) {
+				filtered = append(filtered, item)
+			}
+		}
+		items = filtered
+	} else {
+		questions = ""
+	}
 	months := [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
 	periodLabel := months[filter.Month-1] + " " + strconv.Itoa(filter.Year)
-	h.render(c, "trainee_assessment/index.html", gin.H{"Title": "Penilaian Trainee", "Assessments": items, "AssessmentCount": total, "PendingCount": pending, "FinalCount": final, "Filter": filter, "Years": years, "CanInput": canInput, "StatusFilter": status, "PeriodLabel": periodLabel})
+	h.render(c, "trainee_assessment/index.html", gin.H{"Title": "Penilaian Trainee", "Assessments": items, "AssessmentCount": total, "PendingCount": pending, "FinalCount": final, "Filter": filter, "Years": years, "CanInput": canInput, "StatusFilter": status, "EmploymentFilter": employment, "QuestionsFilter": questions, "PeriodLabel": periodLabel})
 }
 func (h *Handler) New(c *gin.Context) { h.form(c, 0) }
 func (h *Handler) Edit(c *gin.Context) {

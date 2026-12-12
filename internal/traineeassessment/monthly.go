@@ -3,6 +3,7 @@ package traineeassessment
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"sort"
 	"strconv"
 	"strings"
@@ -36,7 +37,7 @@ func monthlyRoster(items []Assessment, trainees []Trainee) []Assessment {
 		seen[t.EmployeeID] = true
 		items = append(items, Assessment{TraineeEmployeeID: t.EmployeeID, EmployeeNumber: t.EmployeeNumber,
 			EmployeeName: t.Name, PositionName: t.PositionName, DepartmentName: t.DepartmentName,
-			StoreName: t.StoreName, Status: "unreviewed"})
+			StoreName: t.StoreName, EmploymentStatus: t.EmploymentStatus, Status: "unreviewed", CurrentPositionID: t.DepartmentID, StartedAt: t.StartedAt})
 	}
 	sort.SliceStable(items, func(i, j int) bool {
 		left, right := strings.ToLower(items[i].EmployeeName), strings.ToLower(items[j].EmployeeName)
@@ -57,7 +58,53 @@ func (s *Service) Monthly(ctx context.Context, uid uint64, roles string, filter 
 	if err != nil {
 		return nil, err
 	}
-	return monthlyRoster(items, trainees), nil
+	items = monthlyRoster(items, trainees)
+	assessmentDate := time.Date(filter.Year, time.Month(filter.Month), 1, 0, 0, 0, 0, time.FixedZone("WIB", 7*3600))
+	now := time.Now().In(assessmentDate.Location())
+	if filter.Year == now.Year() && filter.Month == int(now.Month()) {
+		assessmentDate = now
+	}
+	aspects, err := s.repository.Rubric(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		if items[i].Status != "unreviewed" {
+			continue
+		}
+		start, err := time.Parse("2006-01-02", items[i].StartedAt)
+		if err != nil || start.After(assessmentDate) {
+			continue
+		}
+		month := (assessmentDate.Year()-start.Year())*12 + int(assessmentDate.Month()-start.Month())
+		if start.Day() <= 15 {
+			month++
+		}
+		if month < 1 || month > 24 {
+			continue
+		}
+		rubricID, err := s.repository.findRubric(ctx, items[i].CurrentPositionID, items[i].EmploymentStatus, uint64(month))
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		count := 0
+		complete := true
+		for _, aspect := range aspects {
+			for _, criterion := range aspect.Criteria {
+				if criterion.RubricID == rubricID && criterion.DepartmentID == items[i].CurrentPositionID && criterion.EmploymentStatus == items[i].EmploymentStatus {
+					count++
+					if len(criterion.Rules) != 5 {
+						complete = false
+					}
+				}
+			}
+		}
+		items[i].HasQuestions = complete && count > 0
+	}
+	return items, nil
 }
 
 func (r *Repository) canCreate(ctx context.Context, userStoreID string, all bool) (bool, error) {

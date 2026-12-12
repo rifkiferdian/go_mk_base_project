@@ -1,13 +1,16 @@
 package traineeassessment
 
 type Assessment struct {
-	ID, TraineeEmployeeID, TrainingMonth                                  uint64
-	EmployeeNumber, EmployeeName, PositionName, DepartmentName, StoreName string
-	AssessmentDate, Notes, Status, AssessorName, AssessorPosition         string
-	TotalScore, TotalWeight, AverageScore                                 float64
-	Rating                                                                string
-	ScoredCount, CriterionCount                                           int
-	Details                                                               []AssessmentDetail
+	CurrentPositionID                                                                       uint64
+	StartedAt                                                                               string
+	HasQuestions                                                                            bool
+	ID, TraineeEmployeeID, TrainingMonth                                                    uint64
+	EmployeeNumber, EmployeeName, PositionName, DepartmentName, StoreName, EmploymentStatus string
+	AssessmentDate, Notes, Status, AssessorName, AssessorPosition                           string
+	TotalScore, TotalWeight, AverageScore                                                   float64
+	Rating                                                                                  string
+	ScoredCount, CriterionCount                                                             int
+	Details                                                                                 []AssessmentDetail
 }
 type ListFilter struct {
 	Month int
