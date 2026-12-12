@@ -21,6 +21,68 @@ type SwapHistory struct {
 	TeamA, TeamB                                                     int
 }
 
+type SwapMember struct {
+	Number     string `json:"number"`
+	Name       string `json:"name"`
+	Position   string `json:"position"`
+	Department string `json:"department"`
+	Store      string `json:"store"`
+	From       string `json:"from"`
+	To         string `json:"to"`
+}
+
+func (h *Handler) SupervisorSwapMembers(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || id == 0 {
+		c.AbortWithStatus(http.StatusBadRequest)
+		return
+	}
+	var swap SwapHistory
+	err = h.service.repository.db.QueryRowContext(c, `SELECT DATE_FORMAT(sw.effective_date,'%Y-%m-%d'),sw.supervisor_a_name,sw.supervisor_b_name,sw.team_a_count,sw.team_b_count FROM supervisor_swaps sw WHERE sw.id=? AND `+storescope.EmployeeSQL(c, "sw.supervisor_a_employee_id")+` AND `+storescope.EmployeeSQL(c, "sw.supervisor_b_employee_id"), id).Scan(&swap.Date, &swap.SupervisorA, &swap.SupervisorB, &swap.TeamA, &swap.TeamB)
+	if errors.Is(err, sql.ErrNoRows) {
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	query := `SELECT e.employee_number,e.name,p.name,d.name,s.name,
+	CASE WHEN old_sa.employee_id=sw.supervisor_a_employee_id THEN sw.supervisor_a_name ELSE sw.supervisor_b_name END,
+	CASE WHEN old_sa.employee_id=sw.supervisor_a_employee_id THEN sw.supervisor_b_name ELSE sw.supervisor_a_name END
+	FROM supervisor_swaps sw
+	JOIN employee_reporting_lines old_rl ON old_rl.ended_at=DATE_SUB(sw.effective_date,INTERVAL 1 DAY)
+	JOIN employee_assignments old_sa ON old_sa.id=old_rl.supervisor_assignment_id
+	JOIN employee_reporting_lines new_rl ON new_rl.employee_assignment_id=old_rl.employee_assignment_id AND new_rl.started_at=sw.effective_date
+	JOIN employee_assignments new_sa ON new_sa.id=new_rl.supervisor_assignment_id
+	JOIN employee_assignments member_a ON member_a.id=old_rl.employee_assignment_id
+	JOIN employees e ON e.id=member_a.employee_id
+	JOIN positions p ON p.id=member_a.position_id
+	JOIN departments d ON d.id=member_a.department_id
+	JOIN stores s ON s.id=member_a.store_id
+	WHERE sw.id=? AND ((old_sa.employee_id=sw.supervisor_a_employee_id AND new_sa.employee_id=sw.supervisor_b_employee_id) OR (old_sa.employee_id=sw.supervisor_b_employee_id AND new_sa.employee_id=sw.supervisor_a_employee_id)) AND ` + storescope.SQL(c, "member_a.store_id") + ` ORDER BY CASE WHEN old_sa.employee_id=sw.supervisor_a_employee_id THEN sw.supervisor_a_name ELSE sw.supervisor_b_name END ASC,e.name ASC,e.employee_number ASC`
+	rows, err := h.service.repository.db.QueryContext(c, query, id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	defer rows.Close()
+	members := []SwapMember{}
+	for rows.Next() {
+		var member SwapMember
+		if err = rows.Scan(&member.Number, &member.Name, &member.Position, &member.Department, &member.Store, &member.From, &member.To); err != nil {
+			h.fail(c, err)
+			return
+		}
+		members = append(members, member)
+	}
+	if err = rows.Err(); err != nil {
+		h.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"date": formatSwapDate(swap.Date), "supervisorA": swap.SupervisorA, "supervisorB": swap.SupervisorB, "expected": swap.TeamA + swap.TeamB, "members": members})
+}
+
 func (h *Handler) SupervisorSwapHistory(c *gin.Context) {
 	date := strings.TrimSpace(c.Query("date"))
 	spv := strings.TrimSpace(c.Query("spv"))

@@ -482,6 +482,52 @@ document.querySelectorAll("[data-open-dialog]").forEach((button) => {
     document.body.classList.add("overflow-hidden");
   });
 });
+const swapMembersDialog = document.getElementById("swapMembersDialog");
+document.querySelectorAll("[data-swap-details]").forEach((button) => {
+  button.addEventListener("click", async () => {
+    if (!swapMembersDialog) return;
+    const summary = swapMembersDialog.querySelector("[data-swap-summary]");
+    const message = swapMembersDialog.querySelector("[data-swap-message]");
+    const table = swapMembersDialog.querySelector("[data-swap-table]");
+    const body = swapMembersDialog.querySelector("[data-swap-members]");
+    summary.textContent = "Memuat detail pertukaran...";
+    message.textContent = "Memuat bawahan...";
+    message.classList.remove("hidden");
+    table.classList.add("hidden");
+    body.replaceChildren();
+    swapMembersDialog.showModal();
+    document.documentElement.classList.add("overflow-hidden");
+    document.body.classList.add("overflow-hidden");
+    try {
+      const response = await fetch(button.dataset.swapDetails, { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("Gagal memuat detail");
+      const data = await response.json();
+      if (!swapMembersDialog.open) return;
+      summary.textContent = `${data.date} · ${data.supervisorA} ↔ ${data.supervisorB} · ${data.expected} bawahan tercatat`;
+      for (const [index, member] of data.members.entries()) {
+        const row = document.createElement("tr");
+        const values = [String(index + 1), `${member.name} (${member.number})`, `${member.department} / ${member.position}`, member.store, member.from, member.to];
+        for (const value of values) {
+          const cell = document.createElement("td");
+          cell.className = "px-3 py-3 align-top text-slate-700";
+          cell.textContent = value;
+          row.append(cell);
+        }
+        body.append(row);
+      }
+      if (data.members.length) table.classList.remove("hidden");
+      if (data.members.length < data.expected) {
+        message.textContent = `${data.expected - data.members.length} bawahan dari riwayat ini tidak dapat ditampilkan karena data penempatan atau karyawannya sudah berubah atau dihapus.`;
+      } else if (!data.members.length) {
+        message.textContent = "Tidak ada bawahan yang berpindah pada pertukaran ini.";
+      } else {
+        message.classList.add("hidden");
+      }
+    } catch (_) {
+      if (swapMembersDialog.open) message.textContent = "Detail bawahan belum dapat dimuat. Coba lagi atau muat ulang halaman.";
+    }
+  });
+});
 document.querySelectorAll("[data-close-dialog]").forEach((button) => {
   button.addEventListener("click", () => button.closest("dialog")?.close());
 });

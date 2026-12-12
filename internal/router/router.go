@@ -233,6 +233,7 @@ func New(cfg config.Config, db *sql.DB, webRoot string) (*gin.Engine, error) {
 		master.POST("/employee-assignments/:id/update", auth.RequirePermission(db, "employee_assignments.update"), employeeHandler.UpdateAssignment)
 		master.POST("/employee-assignments/:id/delete", auth.RequirePermission(db, "employee_assignments.delete"), employeeHandler.DeleteAssignment)
 		master.GET("/employee-reporting-lines/swaps", auth.RequirePermission(db, "employee_reporting_lines.view"), employeeHandler.SupervisorSwapHistory)
+		master.GET("/employee-reporting-lines/swaps/:id/members", auth.RequirePermission(db, "employee_reporting_lines.view"), employeeHandler.SupervisorSwapMembers)
 		master.POST("/employee-reporting-lines/swaps", auth.RequirePermission(db, "employee_reporting_lines.create"), employeeHandler.SwapSupervisors)
 		master.GET("/employee-reporting-lines", auth.RequirePermission(db, "employee_reporting_lines.view"), employeeHandler.ReportingLines)
 		master.POST("/employee-reporting-lines", auth.RequirePermission(db, "employee_reporting_lines.create"), employeeHandler.CreateReportingLine)
