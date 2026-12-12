@@ -73,7 +73,11 @@ func (s *Service) Monthly(ctx context.Context, uid uint64, roles string, filter 
 			continue
 		}
 		start, err := time.Parse("2006-01-02", items[i].StartedAt)
-		if err != nil || start.After(assessmentDate) {
+		if err != nil {
+			continue
+		}
+		if start.After(assessmentDate) {
+			items[i].NotStartedYet = true
 			continue
 		}
 		month := (assessmentDate.Year()-start.Year())*12 + int(assessmentDate.Month()-start.Month())
@@ -83,6 +87,7 @@ func (s *Service) Monthly(ctx context.Context, uid uint64, roles string, filter 
 		if month < 1 || month > 24 {
 			continue
 		}
+		items[i].TrainingMonth = uint64(month)
 		rubricID, err := s.repository.findRubric(ctx, items[i].CurrentPositionID, items[i].EmploymentStatus, uint64(month))
 		if errors.Is(err, sql.ErrNoRows) {
 			continue

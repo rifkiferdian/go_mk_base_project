@@ -475,6 +475,13 @@ document.querySelectorAll("[data-open-dialog]").forEach((button) => {
   button.addEventListener("click", () => {
     const dialog = document.getElementById(button.dataset.openDialog);
     if (!dialog) return;
+    if (button.dataset.startDate) {
+      const date = dialog.querySelector("[data-assessment-start-date]");
+      if (date) {
+        const parsed = new Date(`${button.dataset.startDate}T00:00:00`);
+        date.textContent = Number.isNaN(parsed.getTime()) ? button.dataset.startDate : new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(parsed);
+      }
+    }
     dialog.showModal();
     const content = dialog.firstElementChild;
     if (content) content.scrollTop = 0;
@@ -1799,6 +1806,61 @@ if (employeeImportForm) {
 }
 
 const swapDialog = document.getElementById("swapSupervisorDialog");
+const placementDialog = document.getElementById("createPlacementRequest");
+placementDialog?.querySelectorAll("[data-placement-picker]").forEach((picker) => {
+  const search = picker.querySelector("[data-placement-search]");
+  const hidden = picker.querySelector("[data-placement-id]");
+  const list = picker.querySelector("[data-placement-options]");
+  const options = [...picker.querySelectorAll("[data-placement-option]")];
+  const empty = picker.querySelector("[data-placement-empty]");
+  const close = () => { list.hidden = true; search.setAttribute("aria-expanded", "false"); };
+  const update = () => {
+    const query = search.value.trim().toLocaleLowerCase("id-ID");
+    let matches = 0;
+    options.forEach((option) => {
+      option.hidden = !option.dataset.label.toLocaleLowerCase("id-ID").includes(query);
+      if (!option.hidden) matches++;
+    });
+    empty.hidden = matches > 0;
+  };
+  const open = () => { update(); list.hidden = false; search.setAttribute("aria-expanded", "true"); };
+  search.addEventListener("focus", open);
+  search.addEventListener("input", () => { hidden.value = ""; search.setCustomValidity(""); open(); });
+  options.forEach((option) => option.addEventListener("click", () => {
+    search.value = option.dataset.label;
+    hidden.value = option.dataset.id;
+    search.setCustomValidity("");
+    search.focus({ preventScroll: true });
+    close();
+  }));
+  search.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+    if (event.key === "ArrowDown" && !list.hidden) {
+      const first = options.find((option) => !option.hidden);
+      if (first) { event.preventDefault(); first.focus(); }
+    }
+  });
+  list.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { close(); search.focus(); }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const visible = options.filter((option) => !option.hidden);
+      const next = visible[visible.indexOf(document.activeElement) + (event.key === "ArrowDown" ? 1 : -1)];
+      if (next) { event.preventDefault(); next.focus(); }
+    }
+  });
+  document.addEventListener("pointerdown", (event) => { if (!picker.contains(event.target)) close(); });
+});
+placementDialog?.querySelector("form")?.addEventListener("submit", (event) => {
+  for (const picker of placementDialog.querySelectorAll("[data-placement-picker]")) {
+    if (picker.querySelector("[data-placement-id]").value) continue;
+    event.preventDefault();
+    const search = picker.querySelector("[data-placement-search]");
+    search.setCustomValidity("Pilih salah satu hasil pencarian.");
+    search.reportValidity();
+    search.focus();
+    break;
+  }
+});
 document.querySelector('[data-open-dialog="swapSupervisorDialog"]')?.addEventListener("click", () => {
   const input = swapDialog?.querySelector('[name="effective_date"]');
   if (!input) return;
