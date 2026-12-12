@@ -10,12 +10,14 @@ type Repository struct{ db *sql.DB }
 
 func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 
-const ruleSelect = `SELECT r.rubric_id,b.name,p.name,CASE WHEN b.month_to IS NULL THEN CONCAT('Bulan ',b.month_from,'+') ELSE CONCAT('Bulan ',b.month_from,'–',b.month_to) END,r.criterion_id,c.code,c.description,a.id,a.name,r.score,r.finding_min,r.finding_max,r.description FROM trainee_assessment_score_rules r JOIN trainee_assessment_criteria c ON c.id=r.criterion_id JOIN trainee_assessment_aspects a ON a.id=c.aspect_id JOIN trainee_assessment_rubrics b ON b.id=r.rubric_id JOIN positions p ON p.id=b.position_id`
+const ruleSelect = `SELECT r.rubric_id,b.name,p.name,CASE WHEN b.month_to IS NULL THEN CONCAT('Bulan ',b.month_from,'+') ELSE CONCAT('Bulan ',b.month_from,'–',b.month_to) END,r.criterion_id,c.code,c.description,a.id,a.name,r.score,r.finding_min,r.finding_max,r.description,r.special_deduction_percentage FROM trainee_assessment_score_rules r JOIN trainee_assessment_criteria c ON c.id=r.criterion_id JOIN trainee_assessment_aspects a ON a.id=c.aspect_id JOIN trainee_assessment_rubrics b ON b.id=r.rubric_id JOIN positions p ON p.id=b.position_id`
 
 func scanRule(scanner interface{ Scan(...any) error }) (Rule, error) {
 	var x Rule
 	var maximum sql.NullInt64
-	err := scanner.Scan(&x.RubricID, &x.RubricName, &x.DepartmentName, &x.MonthLabel, &x.CriterionID, &x.CriterionCode, &x.CriterionDescription, &x.AspectID, &x.AspectName, &x.Score, &x.FindingMin, &maximum, &x.Description)
+	var special sql.NullFloat64
+	err := scanner.Scan(&x.RubricID, &x.RubricName, &x.DepartmentName, &x.MonthLabel, &x.CriterionID, &x.CriterionCode, &x.CriterionDescription, &x.AspectID, &x.AspectName, &x.Score, &x.FindingMin, &maximum, &x.Description, &special)
+	x.HasSpecialDeduction, x.SpecialDeduction = special.Valid, special.Float64
 	x.HasFindingMax = maximum.Valid
 	if maximum.Valid {
 		x.FindingMax = uint16(maximum.Int64)
@@ -95,11 +97,11 @@ func (r *Repository) RulesForCriterion(ctx context.Context, rubricID, criterionI
 	return out, rows.Err()
 }
 func (r *Repository) Create(ctx context.Context, x Input) error {
-	_, err := r.db.ExecContext(ctx, `INSERT INTO trainee_assessment_score_rules(rubric_id,criterion_id,score,finding_min,finding_max,description) VALUES(?,?,?,?,?,?)`, x.RubricID, x.CriterionID, x.Score, x.FindingMin, x.FindingMax, x.Description)
+	_, err := r.db.ExecContext(ctx, `INSERT INTO trainee_assessment_score_rules(rubric_id,criterion_id,score,finding_min,finding_max,description,special_deduction_percentage) VALUES(?,?,?,?,?,?,?)`, x.RubricID, x.CriterionID, x.Score, x.FindingMin, x.FindingMax, x.Description, x.SpecialDeduction)
 	return err
 }
 func (r *Repository) Update(ctx context.Context, old Key, x Input) error {
-	res, err := r.db.ExecContext(ctx, `UPDATE trainee_assessment_score_rules SET rubric_id=?,criterion_id=?,score=?,finding_min=?,finding_max=?,description=? WHERE rubric_id=? AND criterion_id=? AND score=?`, x.RubricID, x.CriterionID, x.Score, x.FindingMin, x.FindingMax, x.Description, old.RubricID, old.CriterionID, old.Score)
+	res, err := r.db.ExecContext(ctx, `UPDATE trainee_assessment_score_rules SET rubric_id=?,criterion_id=?,score=?,finding_min=?,finding_max=?,description=?,special_deduction_percentage=? WHERE rubric_id=? AND criterion_id=? AND score=?`, x.RubricID, x.CriterionID, x.Score, x.FindingMin, x.FindingMax, x.Description, x.SpecialDeduction, old.RubricID, old.CriterionID, old.Score)
 	if err != nil {
 		return err
 	}

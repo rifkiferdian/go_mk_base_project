@@ -30,7 +30,7 @@ func (r *Repository) ResultCategories(ctx context.Context) ([]ResultCategory, er
 }
 
 func (r *Repository) Assessments(ctx context.Context, userID uint64, all bool, filter ListFilter) ([]Assessment, error) {
-	q := `SELECT a.id,a.trainee_employee_id,a.employee_number,a.employee_name,COALESCE(a.trainee_position_name,''),a.department_name,a.store_name,COALESCE(ep.employment_status,''),a.training_month,DATE_FORMAT(a.assessment_date,'%Y-%m-%d'),COALESCE(a.notes,''),a.status,a.assessor_name,COALESCE(a.assessor_position_name,''),COALESCE(v.total_score,0),COALESCE(v.total_weight,0),COALESCE(v.average_score,0),COALESCE(v.rating,''),COALESCE(v.scored_count,0),COALESCE(v.criterion_count,0) FROM trainee_assessments a LEFT JOIN employee_profiles ep ON ep.employee_id=a.trainee_employee_id LEFT JOIN trainee_assessment_results v ON v.assessment_id=a.id`
+	q := `SELECT a.id,a.trainee_employee_id,a.employee_number,a.employee_name,COALESCE(a.trainee_position_name,''),a.department_name,a.store_name,COALESCE(ep.employment_status,''),a.training_month,DATE_FORMAT(a.assessment_date,'%Y-%m-%d'),COALESCE(a.notes,''),a.status,a.assessor_name,COALESCE(a.assessor_position_name,''),COALESCE(v.total_score,0),COALESCE(v.total_weight,0),COALESCE(v.average_score,0),COALESCE(v.raw_average_score,0),COALESCE(v.deduction_percentage,0),COALESCE(v.special_deduction_percentage,0),COALESCE(v.special_deduction_reason,''),COALESCE(v.rating,''),COALESCE(v.scored_count,0),COALESCE(v.criterion_count,0) FROM trainee_assessments a LEFT JOIN employee_profiles ep ON ep.employee_id=a.trainee_employee_id LEFT JOIN trainee_assessment_results v ON v.assessment_id=a.id`
 	args := []any{}
 	conditions := []string{storescope.SQL(ctx, "a.store_id")}
 	if !all {
@@ -58,7 +58,7 @@ func (r *Repository) Assessments(ctx context.Context, userID uint64, all bool, f
 	var out []Assessment
 	for rows.Next() {
 		var x Assessment
-		if e = rows.Scan(&x.ID, &x.TraineeEmployeeID, &x.EmployeeNumber, &x.EmployeeName, &x.PositionName, &x.DepartmentName, &x.StoreName, &x.EmploymentStatus, &x.TrainingMonth, &x.AssessmentDate, &x.Notes, &x.Status, &x.AssessorName, &x.AssessorPosition, &x.TotalScore, &x.TotalWeight, &x.AverageScore, &x.Rating, &x.ScoredCount, &x.CriterionCount); e != nil {
+		if e = rows.Scan(&x.ID, &x.TraineeEmployeeID, &x.EmployeeNumber, &x.EmployeeName, &x.PositionName, &x.DepartmentName, &x.StoreName, &x.EmploymentStatus, &x.TrainingMonth, &x.AssessmentDate, &x.Notes, &x.Status, &x.AssessorName, &x.AssessorPosition, &x.TotalScore, &x.TotalWeight, &x.AverageScore, &x.RawAverageScore, &x.DeductionPercentage, &x.SpecialDeduction, &x.SpecialReason, &x.Rating, &x.ScoredCount, &x.CriterionCount); e != nil {
 			return nil, e
 		}
 		out = append(out, x)
@@ -119,7 +119,7 @@ func (r *Repository) Trainees(ctx context.Context, userID uint64, all bool) ([]T
 	return out, rows.Err()
 }
 func (r *Repository) Rubric(ctx context.Context) ([]Aspect, error) {
-	rows, e := r.db.QueryContext(ctx, `SELECT a.id,a.name,c.id,c.description,c.weight,COALESCE(r.score,0),COALESCE(r.finding_min,0),r.finding_max,COALESCE(r.description,''),b.id,cp.position_id,b.month_from,COALESCE(b.month_to,0),b.name,c.employment_status FROM trainee_assessment_aspects a JOIN trainee_assessment_criteria c ON c.aspect_id=a.id JOIN trainee_assessment_criterion_positions cp ON cp.criterion_id=c.id JOIN trainee_assessment_rubrics b ON b.position_id=cp.position_id AND b.is_active=1 LEFT JOIN trainee_assessment_score_rules r ON r.criterion_id=c.id AND r.rubric_id=b.id WHERE EXISTS(SELECT 1 FROM trainee_assessment_score_rules sx JOIN trainee_assessment_criteria cx ON cx.id=sx.criterion_id WHERE sx.rubric_id=b.id AND cx.employment_status=c.employment_status) ORDER BY cp.position_id,b.month_from,a.sort_order,a.id,c.sort_order,c.id,r.score DESC`)
+	rows, e := r.db.QueryContext(ctx, `SELECT a.id,a.name,c.id,c.description,c.weight,COALESCE(r.score,0),COALESCE(r.finding_min,0),r.finding_max,COALESCE(r.description,''),COALESCE(r.special_deduction_percentage,0),b.id,cp.position_id,b.month_from,COALESCE(b.month_to,0),b.name,c.employment_status FROM trainee_assessment_aspects a JOIN trainee_assessment_criteria c ON c.aspect_id=a.id JOIN trainee_assessment_criterion_positions cp ON cp.criterion_id=c.id JOIN trainee_assessment_rubrics b ON b.position_id=cp.position_id AND b.is_active=1 LEFT JOIN trainee_assessment_score_rules r ON r.criterion_id=c.id AND r.rubric_id=b.id WHERE EXISTS(SELECT 1 FROM trainee_assessment_score_rules sx JOIN trainee_assessment_criteria cx ON cx.id=sx.criterion_id WHERE sx.rubric_id=b.id AND cx.employment_status=c.employment_status) ORDER BY cp.position_id,b.month_from,a.sort_order,a.id,c.sort_order,c.id,r.score DESC`)
 	if e != nil {
 		return nil, e
 	}
@@ -130,11 +130,12 @@ func (r *Repository) Rubric(ctx context.Context) ([]Aspect, error) {
 		var aid, cid uint64
 		var an, desc, rd string
 		var weight float64
+		var metaSpecial float64
 		var score int
 		var min int
 		var max sql.NullInt64
 		var meta Criterion
-		if e = rows.Scan(&aid, &an, &cid, &desc, &weight, &score, &min, &max, &rd, &meta.RubricID, &meta.DepartmentID, &meta.MonthFrom, &meta.MonthTo, &meta.RubricName, &meta.EmploymentStatus); e != nil {
+		if e = rows.Scan(&aid, &an, &cid, &desc, &weight, &score, &min, &max, &rd, &metaSpecial, &meta.RubricID, &meta.DepartmentID, &meta.MonthFrom, &meta.MonthTo, &meta.RubricName, &meta.EmploymentStatus); e != nil {
 			return nil, e
 		}
 		if ai < 0 || out[ai].ID != aid {
@@ -156,7 +157,12 @@ func (r *Repository) Rubric(ctx context.Context) ([]Aspect, error) {
 			}
 		}
 		if score > 0 {
-			out[ai].Criteria[ci].Rules = append(out[ai].Criteria[ci].Rules, Rule{score, rd, label})
+			out[ai].Criteria[ci].Rules = append(out[ai].Criteria[ci].Rules, Rule{Score: score, Description: rd, FindingLabel: label, FindingMin: min, FindingMax: int(max.Int64), HasFindingMax: max.Valid, SpecialDeduction: metaSpecial})
+		}
+	}
+	for ai := range out {
+		for ci := range out[ai].Criteria {
+			out[ai].Criteria[ci].Complete = criterionRulesComplete(out[ai].Criteria[ci])
 		}
 	}
 	return out, rows.Err()
@@ -191,7 +197,7 @@ func (r *Repository) DetailScores(ctx context.Context, id uint64) (map[uint64]in
 	return out, rows.Err()
 }
 func (r *Repository) AssessmentDetails(ctx context.Context, id uint64) ([]AssessmentDetail, error) {
-	rows, e := r.db.QueryContext(ctx, `SELECT aspect_name,criterion_description,weight,COALESCE(score,0) FROM trainee_assessment_details WHERE assessment_id=? AND EXISTS(SELECT 1 FROM trainee_assessments st WHERE st.id=assessment_id AND `+storescope.SQL(ctx, "st.store_id")+`) ORDER BY criterion_id`, id)
+	rows, e := r.db.QueryContext(ctx, `SELECT aspect_name,criterion_description,weight,COALESCE(score,0),COALESCE(special_deduction_percentage,0) FROM trainee_assessment_details WHERE assessment_id=? AND EXISTS(SELECT 1 FROM trainee_assessments st WHERE st.id=assessment_id AND `+storescope.SQL(ctx, "st.store_id")+`) ORDER BY criterion_id`, id)
 	if e != nil {
 		return nil, e
 	}
@@ -199,7 +205,7 @@ func (r *Repository) AssessmentDetails(ctx context.Context, id uint64) ([]Assess
 	var out []AssessmentDetail
 	for rows.Next() {
 		var item AssessmentDetail
-		if e = rows.Scan(&item.AspectName, &item.CriterionDescription, &item.Weight, &item.Score); e != nil {
+		if e = rows.Scan(&item.AspectName, &item.CriterionDescription, &item.Weight, &item.Score, &item.SpecialDeduction); e != nil {
 			return nil, e
 		}
 		out = append(out, item)
@@ -283,7 +289,7 @@ func (r *Repository) save(ctx context.Context, id, userID uint64, assessorName s
 		if d.Score > 0 {
 			score = d.Score
 		}
-		res, insertErr := tx.ExecContext(ctx, `INSERT INTO trainee_assessment_details(assessment_id,criterion_id,aspect_name,criterion_description,weight,score,criterion_code,score_rule_description,finding_min,finding_max) SELECT ?,c.id,a.name,c.description,c.weight,?,c.code,s.description,s.finding_min,s.finding_max FROM trainee_assessment_criteria c JOIN trainee_assessment_aspects a ON a.id=c.aspect_id JOIN trainee_assessment_criterion_positions cp ON cp.criterion_id=c.id JOIN trainee_assessment_rubrics b ON b.position_id=cp.position_id LEFT JOIN trainee_assessment_score_rules s ON s.criterion_id=c.id AND s.rubric_id=b.id AND s.score=? WHERE c.id=? AND b.id=? AND cp.position_id=? AND b.is_active=1 AND (? IS NULL OR s.score IS NOT NULL)`, id, score, score, d.CriterionID, input.RubricID, input.DepartmentID, score)
+		res, insertErr := tx.ExecContext(ctx, `INSERT INTO trainee_assessment_details(assessment_id,criterion_id,aspect_name,criterion_description,weight,score,criterion_code,score_rule_description,finding_min,finding_max,special_deduction_percentage) SELECT ?,c.id,a.name,c.description,c.weight,?,c.code,s.description,s.finding_min,s.finding_max,s.special_deduction_percentage FROM trainee_assessment_criteria c JOIN trainee_assessment_aspects a ON a.id=c.aspect_id JOIN trainee_assessment_criterion_positions cp ON cp.criterion_id=c.id JOIN trainee_assessment_rubrics b ON b.position_id=cp.position_id LEFT JOIN trainee_assessment_score_rules s ON s.criterion_id=c.id AND s.rubric_id=b.id AND s.score=? WHERE c.id=? AND b.id=? AND cp.position_id=? AND b.is_active=1 AND (? IS NULL OR s.score IS NOT NULL)`, id, score, score, d.CriterionID, input.RubricID, input.DepartmentID, score)
 		e = insertErr
 		if e != nil {
 			return 0, e
@@ -291,6 +297,12 @@ func (r *Repository) save(ctx context.Context, id, userID uint64, assessorName s
 		if n, err := res.RowsAffected(); err != nil || n != 1 {
 			return 0, ErrInvalid
 		}
+	}
+	if _, e = tx.ExecContext(ctx, `UPDATE trainee_assessments a SET
+ a.special_deduction_percentage=COALESCE((SELECT MAX(d.special_deduction_percentage) FROM trainee_assessment_details d WHERE d.assessment_id=a.id),0),
+ a.special_deduction_reason=(SELECT LEFT(CONCAT(d.criterion_description,' — ',d.score_rule_description),500) FROM trainee_assessment_details d WHERE d.assessment_id=a.id AND d.special_deduction_percentage>0 ORDER BY d.special_deduction_percentage DESC,d.criterion_id LIMIT 1)
+ WHERE a.id=?`, id); e != nil {
+		return 0, e
 	}
 	if input.Status == "final" {
 		result, snapshotErr := tx.ExecContext(ctx, `UPDATE trainee_assessments a

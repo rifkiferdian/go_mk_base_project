@@ -92,7 +92,7 @@ func (r *Repository) Recent(ctx context.Context, filter Filter) ([]RecentResult,
 }
 
 func (r *Repository) results(ctx context.Context, filter Filter, extra string, extraArgs []any, recent bool) ([]RecentResult, error) {
-	query := `SELECT a.employee_name,a.employee_number,COALESCE(a.trainee_position_name,''),a.department_name,a.store_name,a.training_month,COALESCE(b.name,CONCAT('Bulan ',a.training_month)),DATE_FORMAT(a.assessment_date,'%d-%m-%Y'),a.assessor_name,COALESCE(v.average_score,0),COALESCE(v.rating,'')
+	query := `SELECT a.employee_name,a.employee_number,COALESCE(a.trainee_position_name,''),a.department_name,a.store_name,a.training_month,COALESCE(b.name,CONCAT('Bulan ',a.training_month)),DATE_FORMAT(a.assessment_date,'%d-%m-%Y'),a.assessor_name,COALESCE(v.average_score,0),COALESCE(v.rating,''),COALESCE(v.special_deduction_reason,'')
 		FROM trainee_assessments a JOIN trainee_assessment_results v ON v.assessment_id=a.id LEFT JOIN trainee_assessment_rubrics b ON b.id=a.rubric_id WHERE a.status='final'` + reportFilter(ctx) + extra + ` ORDER BY a.assessment_date DESC,a.id DESC`
 	if recent {
 		query += " LIMIT 10"
@@ -106,7 +106,7 @@ func (r *Repository) results(ctx context.Context, filter Filter, extra string, e
 	var result []RecentResult
 	for rows.Next() {
 		var item RecentResult
-		if err := rows.Scan(&item.EmployeeName, &item.EmployeeNumber, &item.PositionName, &item.DepartmentName, &item.StoreName, &item.TrainingMonth, &item.PeriodName, &item.AssessmentDate, &item.AssessorName, &item.AverageScore, &item.Rating); err != nil {
+		if err := rows.Scan(&item.EmployeeName, &item.EmployeeNumber, &item.PositionName, &item.DepartmentName, &item.StoreName, &item.TrainingMonth, &item.PeriodName, &item.AssessmentDate, &item.AssessorName, &item.AverageScore, &item.Rating, &item.SpecialReason); err != nil {
 			return nil, fmt.Errorf("scan recent result: %w", err)
 		}
 		result = append(result, item)

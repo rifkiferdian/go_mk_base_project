@@ -37,6 +37,7 @@ type RecentResult struct {
 	AssessorName   string
 	AverageScore   float64
 	Rating         string
+	SpecialReason  string
 }
 
 type Filter struct {

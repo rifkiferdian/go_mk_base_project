@@ -1,6 +1,9 @@
 package assessmentreport
 
-import "context"
+import (
+	"context"
+	"sort"
+)
 
 type Service struct{ repository *Repository }
 
@@ -22,6 +25,24 @@ func (s *Service) ReportWithFilter(ctx context.Context, filter Filter) (Report, 
 	}
 	labels := []string{"Sesuai Standar", "Mendekati Standar", "Kurang", "Kurang Sekali", "Sangat Kurang Sekali"}
 	colors := []string{"emerald", "orange", "amber", "rose", "slate"}
+	var special []string
+	for label := range counts {
+		known := false
+		for _, regular := range labels {
+			if label == regular {
+				known = true
+				break
+			}
+		}
+		if !known {
+			special = append(special, label)
+		}
+	}
+	sort.Strings(special)
+	for _, label := range special {
+		labels = append(labels, label)
+		colors = append(colors, "rose")
+	}
 	offset := 0.0
 	for i, label := range labels {
 		percentage := 0.0

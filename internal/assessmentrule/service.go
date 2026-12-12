@@ -3,6 +3,7 @@ package assessmentrule
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"unicode/utf8"
 
@@ -49,6 +50,9 @@ func (s *Service) Delete(ctx context.Context, key Key) error {
 func (s *Service) validate(ctx context.Context, input Input, exclude *Key) error {
 	input.Description = strings.TrimSpace(input.Description)
 	if input.RubricID == 0 || input.CriterionID == 0 || input.Score < 1 || input.Score > 5 || input.Description == "" || utf8.RuneCountInString(input.Description) > 150 || input.FindingMax != nil && *input.FindingMax < input.FindingMin {
+		return ErrInvalid
+	}
+	if input.SpecialDeduction != nil && (math.IsNaN(*input.SpecialDeduction) || math.IsInf(*input.SpecialDeduction, 0) || *input.SpecialDeduction < 0 || *input.SpecialDeduction > 100) {
 		return ErrInvalid
 	}
 	exists, err := s.repository.CriterionMatchesRubric(ctx, input.CriterionID, input.RubricID)

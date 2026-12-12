@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -130,7 +131,20 @@ func (h *Handler) Index(c *gin.Context) {
 	aspectSeen := map[uint64]bool{}
 	aspects := make([]AspectOption, 0)
 	for _, item := range criteria {
-		if item.ExpectedRuleCount > 0 && item.RuleCount == item.ExpectedRuleCount {
+		ready := true
+		periods := 0
+		for _, rubric := range rubrics {
+			if rubric.DepartmentID != item.DepartmentID {
+				continue
+			}
+			periods++
+			key := strconv.FormatUint(rubric.ID, 10) + ":" + strconv.FormatUint(item.ID, 10)
+			index, found := groupIndex[key]
+			if !found || !ruleGroupComplete(groups[index].Rules) {
+				ready = false
+			}
+		}
+		if periods > 0 && ready {
 			configured++
 		}
 		if !aspectSeen[item.AspectID] {
@@ -139,6 +153,31 @@ func (h *Handler) Index(c *gin.Context) {
 		}
 	}
 	h.render(c, http.StatusOK, gin.H{"SelectedGroupName": selectedGroupName, "Title": "Aturan Skor", "ActivePage": "assessment-score-rules", "Rules": rules, "RuleGroups": groups, "Criteria": criteria, "Rubrics": rubrics, "RuleDepartments": departments, "RuleAspects": aspects, "RuleCount": len(rules), "CriterionCount": len(criteria), "ConfiguredCount": configured, "IncompleteCount": len(criteria) - configured, "AspectCount": len(aspects)})
+}
+
+func ruleGroupComplete(rules []Rule) bool {
+	if len(rules) == 5 {
+		return true
+	}
+	if len(rules) < 2 || len(rules) > 4 {
+		return false
+	}
+	ordered := append([]Rule(nil), rules...)
+	sort.Slice(ordered, func(i, j int) bool { return ordered[i].FindingMin < ordered[j].FindingMin })
+	next, hasDefault := uint32(0), false
+	for i, rule := range ordered {
+		if uint32(rule.FindingMin) != next {
+			return false
+		}
+		if rule.Score == 5 {
+			hasDefault = true
+		}
+		if !rule.HasFindingMax {
+			return hasDefault && i == len(ordered)-1
+		}
+		next = uint32(rule.FindingMax) + 1
+	}
+	return false
 }
 func (h *Handler) Create(c *gin.Context) {
 	if !auth.ValidCSRF(c, c.PostForm("csrf_token")) {
@@ -198,7 +237,15 @@ func formInput(c *gin.Context) (Input, bool) {
 		parsed := uint16(value)
 		maximum = &parsed
 	}
-	return Input{RubricID: rubricID, CriterionID: criterionID, Score: uint8(score), FindingMin: uint16(minimum), FindingMax: maximum, Description: c.PostForm("description")}, true
+	var special *float64
+	if raw := strings.TrimSpace(c.PostForm("special_deduction_percentage")); raw != "" {
+		value, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return Input{}, false
+		}
+		special = &value
+	}
+	return Input{RubricID: rubricID, CriterionID: criterionID, Score: uint8(score), FindingMin: uint16(minimum), FindingMax: maximum, Description: c.PostForm("description"), SpecialDeduction: special}, true
 }
 func routeKey(c *gin.Context) (Key, bool) {
 	rubricID, e0 := strconv.ParseUint(c.Param("rubricID"), 10, 64)

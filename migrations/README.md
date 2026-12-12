@@ -73,3 +73,7 @@ Jalankan 000023_company_master.up.sql setelah migrasi 000022. Migrasi membuat ma
 ## Migrasi 000025
 
 Jalankan `000025_supervisor_swaps.up.sql` sebelum memakai fitur Tukar SPV pada menu Struktur Supervisi. Migrasi ini menyimpan tanggal efektif, kedua SPV, penempatan asal, jumlah bawahan yang berpindah atasan, dan pengguna yang mencatat pertukaran. Riwayat tetap ada jika data karyawan dihapus.
+
+## Migrasi 000027
+
+Jalankan `000027_trainee_special_deductions.up.sql` sebelum menggunakan potongan khusus pada Aturan Skor dan Penilaian Trainee Khusus. Setiap pilihan skor dapat memiliki persentase potongan 0–100%; jika lebih dari satu pilihan memicu potongan, penilaian memakai persentase tertinggi. Migrasi mengatur satu temuan pada soal layanan PM PEN. TAS menjadi potongan 100% untuk bulan 1–6 dan menyimpan snapshot potongan pada penilaian.

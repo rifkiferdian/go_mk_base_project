@@ -101,7 +101,7 @@ func (s *Service) Monthly(ctx context.Context, uid uint64, roles string, filter 
 			for _, criterion := range aspect.Criteria {
 				if criterion.RubricID == rubricID && criterion.DepartmentID == items[i].CurrentPositionID && criterion.EmploymentStatus == items[i].EmploymentStatus {
 					count++
-					if len(criterion.Rules) != 5 {
+					if !criterionRulesComplete(criterion) {
 						complete = false
 					}
 				}

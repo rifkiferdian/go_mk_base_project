@@ -699,6 +699,7 @@ document.querySelectorAll("[data-edit-rule]").forEach((button) => {
     form.elements.finding_min.value = button.dataset.findingMin ?? "";
     form.elements.finding_max.value = button.dataset.findingMax ?? "";
     form.elements.description.value = button.dataset.description ?? "";
+    form.elements.special_deduction_percentage.value = button.dataset.specialDeduction ?? "";
     dialog.showModal();
   });
 });
@@ -948,11 +949,13 @@ if (assessmentForm) {
     let total = 0;
     let totalWeight = 0;
     let filled = 0;
+    let specialDeduction = 0;
     groups.forEach((name) => {
       const selected = assessmentForm.querySelector(`input[type="radio"][name="${name}"]:checked`);
       if (!selected) return;
       const criterionWeight = Number(selected.closest('[data-rubric-row]').dataset.weight);
       total += Number(selected.value) * criterionWeight;
+      specialDeduction = Math.max(specialDeduction, Number(selected.dataset.specialDeduction) || 0);
       totalWeight += criterionWeight;
       filled += 1;
 			const criterionKey = name.replace("score_", "");
@@ -961,13 +964,19 @@ if (assessmentForm) {
     });
     const average = filled === groups.length && totalWeight ? Math.round(total / totalWeight * 100) / 100 : 0;
     const category = [...assessmentForm.querySelectorAll("[data-result-category]")].find((item) => average >= Number(item.dataset.minimum) && average <= Number(item.dataset.maximum));
-    const rating = average <= 0 ? "Belum lengkap" : category?.dataset.name ?? "Kategori belum diatur";
+    const effectiveAverage = Math.round(average * (100 - specialDeduction)) / 100;
+    const rating = average <= 0 ? "Belum lengkap" : specialDeduction > 0 ? `Potongan khusus ${specialDeduction}%` : category?.dataset.name ?? "Kategori belum diatur";
     const weight = assessmentForm.querySelector("[data-assessment-weight]");
     const averageElement = assessmentForm.querySelector("[data-assessment-average]");
     const ratingElement = assessmentForm.querySelector("[data-assessment-rating]");
     if (weight) weight.textContent = `${filled}/${groups.length}`;
-    if (averageElement) averageElement.textContent = average.toFixed(2);
+    if (averageElement) averageElement.textContent = effectiveAverage.toFixed(2);
     if (ratingElement) ratingElement.textContent = rating;
+    const specialSummary = assessmentForm.querySelector("[data-special-summary]");
+    if (specialSummary) {
+      specialSummary.hidden = specialDeduction <= 0;
+      specialSummary.textContent = specialDeduction > 0 ? `Rata-rata sebelum potongan ${average.toFixed(2)}. Potongan khusus tertinggi ${specialDeduction}%; hasil akhir ${effectiveAverage.toFixed(2)}.` : "";
+    }
   };
   assessmentForm.querySelectorAll('input[type="radio"][name^="score_"]').forEach((input) => input.addEventListener("change", updateAssessmentTotal));
   const updateRubric = () => {
@@ -980,7 +989,7 @@ if (assessmentForm) {
     const fallback = !exact.length && latestStart > 0;
     const matches = exact.length ? exact : available.filter(row => Number(row.dataset.monthFrom) === latestStart);
     const rubrics = new Set(matches.map(row => row.dataset.rubricId));
-    const complete = matches.length > 0 && matches.every(row => row.querySelectorAll('input[type="radio"]').length === 5);
+    const complete = matches.length > 0 && matches.every(row => row.dataset.rubricComplete === "true");
     const valid = rubrics.size === 1 && complete && month >= 1 && month <= 24;
     rows.forEach(row => {
       const visible = valid && matches.includes(row);

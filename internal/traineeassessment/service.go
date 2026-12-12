@@ -157,7 +157,7 @@ func (s *Service) validate(ctx context.Context, x *Input) error {
 			if criterion.EmploymentStatus != x.EmploymentStatus || criterion.DepartmentID != x.DepartmentID || criterion.RubricID != x.RubricID {
 				continue
 			}
-			if len(criterion.Rules) != 5 {
+			if !criterionRulesComplete(criterion) {
 				return ErrNoRubric
 			}
 			expected[criterion.ID] = true

@@ -15,6 +15,8 @@ type Rule struct {
 	FindingMax           uint16
 	HasFindingMax        bool
 	Description          string
+	SpecialDeduction     float64
+	HasSpecialDeduction  bool
 }
 
 type RuleGroup struct {
@@ -46,12 +48,13 @@ type RubricOption struct {
 }
 
 type Input struct {
-	RubricID    uint64
-	CriterionID uint64
-	Score       uint8
-	FindingMin  uint16
-	FindingMax  *uint16
-	Description string
+	RubricID         uint64
+	CriterionID      uint64
+	Score            uint8
+	FindingMin       uint16
+	FindingMax       *uint16
+	Description      string
+	SpecialDeduction *float64
 }
 
 type Key struct {

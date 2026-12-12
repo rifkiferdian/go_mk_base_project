@@ -73,7 +73,7 @@ func TestMonthlyTemplateAndExcel(t *testing.T) {
 		}
 		if f.Name == "xl/worksheets/sheet1.xml" {
 			found = true
-			for _, text := range []string{"00123", "Nama &amp; Contoh", `<v>4.25</v>`, "Belum dinilai", "Draft - belum final", `autoFilter ref="A1:L4"`} {
+			for _, text := range []string{"00123", "Nama &amp; Contoh", `<v>4.25</v>`, "Belum dinilai", "Draft - belum final", `autoFilter ref="A1:M4"`} {
 				if !bytes.Contains(body, []byte(text)) {
 					t.Fatalf("Excel missing %s", text)
 				}
@@ -104,7 +104,7 @@ func TestMonthlyQueryBoundaries(t *testing.T) {
 	db.SetMaxIdleConns(1)
 	queries := []string{
 		`CREATE TEMPORARY TABLE trainee_assessments(id BIGINT PRIMARY KEY,employee_name VARCHAR(150),employee_number VARCHAR(50),trainee_position_name VARCHAR(150),department_name VARCHAR(150),store_name VARCHAR(150),store_id BIGINT,position_id BIGINT,department_id BIGINT,rubric_id BIGINT,training_month INT,assessment_date DATE,assessor_name VARCHAR(150),status VARCHAR(20),trainee_employee_id BIGINT)`,
-		`CREATE TEMPORARY TABLE trainee_assessment_results(assessment_id BIGINT,average_score DECIMAL(5,2),rating VARCHAR(150))`,
+		`CREATE TEMPORARY TABLE trainee_assessment_results(assessment_id BIGINT,average_score DECIMAL(5,2),rating VARCHAR(150),special_deduction_reason VARCHAR(500))`,
 		`CREATE TEMPORARY TABLE trainee_assessment_rubrics(id BIGINT,name VARCHAR(150),position_id BIGINT,department_id BIGINT)`,
 		`CREATE TEMPORARY TABLE stores(id BIGINT,name VARCHAR(150),status VARCHAR(20),deleted_at DATETIME NULL)`,
 		`CREATE TEMPORARY TABLE positions(id BIGINT,name VARCHAR(150),job_level_id BIGINT)`,
