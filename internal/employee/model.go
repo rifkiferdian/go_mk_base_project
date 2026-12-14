@@ -38,6 +38,7 @@ type ReportingLine struct {
 	ID, EmployeeAssignmentID, SupervisorAssignmentID     uint64
 	EmployeeNumber, EmployeeName, EmployeePosition       string
 	EmployeeDepartment, EmployeeStore, EmploymentStatus  string
+	JobLevelName                                         string
 	SupervisorNumber, SupervisorName, SupervisorPosition string
 	StartedAt, EndedAt                                   string
 	Current                                              bool

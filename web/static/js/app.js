@@ -1297,6 +1297,7 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   const department = filter.querySelector("[data-filter-department]");
   const status = filter.querySelector("[data-filter-status]");
   const employment = filter.querySelector("[data-filter-employment]");
+  const level = filter.querySelector("[data-filter-level]");
   const company = filter.querySelector("[data-filter-company]");
   const role = filter.querySelector("[data-filter-role]");
   const questionGroup = filter.querySelector("[data-filter-question-group]");
@@ -1394,6 +1395,7 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
   populateFilterOptions(store, "filterStore");
   populateFilterOptions(department, "filterDepartment");
   populateFilterOptions(status, "filterStatus");
+  populateFilterOptions(level, "filterLevel");
   if (supervisor?.matches("select")) populateFilterOptions(supervisor, "filterSupervisor");
 
   const extraDependsOnDepartment = extra?.getAttribute("aria-label") === "Filter jabatan";
@@ -1472,10 +1474,11 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
       const matchesStatus = !selectedStatus || row.dataset.filterStatus === selectedStatus;
       const matchesSupervisor = !selectedSupervisor || (row.dataset.filterSupervisor ?? "").toLowerCase().includes(selectedSupervisor);
       const matchesEmployment = !employment?.value || row.dataset.filterEmployment === employment.value;
+      const matchesLevel = !level?.value || row.dataset.filterLevel === level.value;
       const matchesQuestionGroup = !questionGroup?.value || row.dataset.filterQuestionGroup === questionGroup.value;
       const matchesCompany = !company?.value || row.dataset.filterCompany === company.value;
       const matchesRole = !role?.value || (row.dataset.filterRole ?? "").split(",").some(name => name.trim() === role.value);
-      return matchesRole && matchesCompany && matchesStore && matchesQuestionGroup && matchesEmployment && matchesSearch && matchesGuard && matchesExtra && matchesDepartment && matchesStatus && matchesSupervisor;
+      return matchesRole && matchesCompany && matchesStore && matchesQuestionGroup && matchesEmployment && matchesLevel && matchesSearch && matchesGuard && matchesExtra && matchesDepartment && matchesStatus && matchesSupervisor;
     });
     if (findingsDirection || numericSortKey) {
       filteredRows.sort((left, right) => {
@@ -1535,12 +1538,13 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
     applyAccessFilter(true);
   });
   employment?.addEventListener("change", () => applyAccessFilter(true));
+  level?.addEventListener("change", () => applyAccessFilter(true));
   company?.addEventListener("change", () => applyAccessFilter(true));
   role?.addEventListener("change", () => applyAccessFilter(true));
   status?.addEventListener("change", () => applyAccessFilter(true));
   supervisor?.addEventListener(supervisor.matches("select") ? "change" : "input", () => applyAccessFilter(true));
   filter.querySelector("[data-filter-reset]")?.addEventListener("click", () => {
-    [search, guard, store, extra, department, status, employment, company, role, supervisor, questionGroup].forEach(control => {
+    [search, guard, store, extra, department, status, employment, level, company, role, supervisor, questionGroup].forEach(control => {
       if (control) control.value = "";
     });
     updateDependentExtra();
