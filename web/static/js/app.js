@@ -485,6 +485,23 @@ function setReportingPicker(dialog, name, id) {
   search.setAttribute("aria-expanded", "false");
 }
 
+function syncReportingSupervisors(dialog) {
+  const employee = dialog.querySelector('[data-reporting-id][name="employee_assignment_id"]');
+  const employeePicker = employee?.closest("[data-reporting-picker]");
+  const selected = [...employeePicker?.querySelectorAll("[data-reporting-option]") ?? []].find(option => option.dataset.id === employee?.value);
+  const supervisor = dialog.querySelector('[data-reporting-id][name="supervisor_assignment_id"]');
+  const supervisorPicker = supervisor?.closest("[data-reporting-picker]");
+  const search = supervisorPicker?.querySelector("[data-reporting-search]");
+  if (!supervisorPicker || !search) return;
+  const rank = Number(selected?.dataset.rank);
+  const allowed = option => selected && Number(option.dataset.rank) < rank && option.dataset.employeeId !== selected.dataset.employeeId;
+  if (supervisor.value) {
+    const chosen = [...supervisorPicker.querySelectorAll("[data-reporting-option]")].find(option => option.dataset.id === supervisor.value);
+    if (!chosen || !allowed(chosen)) setReportingPicker(dialog, "supervisor_assignment_id", "");
+  }
+  search.placeholder = selected ? "Cari NIK, nama, atau store atasan..." : "Pilih karyawan terlebih dahulu";
+}
+
 document.querySelectorAll("[data-reporting-picker]").forEach((picker) => {
   const search = picker.querySelector("[data-reporting-search]");
   const hidden = picker.querySelector("[data-reporting-id]");
@@ -492,28 +509,49 @@ document.querySelectorAll("[data-reporting-picker]").forEach((picker) => {
   const options = [...picker.querySelectorAll("[data-reporting-option]")];
   const empty = picker.querySelector("[data-reporting-empty]");
   const close = () => { list.hidden = true; search.setAttribute("aria-expanded", "false"); };
-  const open = () => {
-    const query = search.value.trim().toLocaleLowerCase("id-ID");
+  const isSupervisor = hidden.name === "supervisor_assignment_id";
+  const allowed = option => {
+    if (!isSupervisor) return true;
+    const employee = picker.closest("dialog").querySelector('[data-reporting-id][name="employee_assignment_id"]');
+    const employeeOption = [...employee.closest("[data-reporting-picker]").querySelectorAll("[data-reporting-option]")].find(item => item.dataset.id === employee.value);
+    return employeeOption && Number(option.dataset.rank) < Number(employeeOption.dataset.rank) && option.dataset.employeeId !== employeeOption.dataset.employeeId;
+  };
+  const open = (showAll = false) => {
+    const query = showAll ? "" : search.value.trim().toLocaleLowerCase("id-ID");
     let matches = 0;
+    let eligible = 0;
     options.forEach(option => {
-      option.hidden = !option.dataset.label.toLocaleLowerCase("id-ID").includes(query);
+      const canChoose = allowed(option);
+      if (canChoose) eligible++;
+      option.hidden = !canChoose || !option.dataset.label.toLocaleLowerCase("id-ID").includes(query);
       if (!option.hidden) matches++;
     });
+    if (isSupervisor) {
+      const employee = picker.closest("dialog").querySelector('[data-reporting-id][name="employee_assignment_id"]');
+      empty.textContent = !employee.value
+        ? "Pilih penempatan karyawan terlebih dahulu."
+        : eligible === 0
+          ? "Belum ada karyawan aktif dengan tingkatan jabatan lebih tinggi dalam store yang dapat Anda akses."
+          : "Atasan tidak ditemukan untuk pencarian ini.";
+    }
     empty.hidden = matches !== 0;
     list.hidden = false;
     search.setAttribute("aria-expanded", "true");
   };
   search.addEventListener("focus", () => { if (!hidden.value) open(); });
-  search.addEventListener("input", () => { hidden.value = ""; search.setCustomValidity(""); open(); });
+  search.addEventListener("click", () => { if (hidden.value) open(true); });
+  search.addEventListener("input", () => { hidden.value = ""; search.setCustomValidity(""); if (!isSupervisor) syncReportingSupervisors(picker.closest("dialog")); open(); });
   options.forEach(option => option.addEventListener("click", () => {
     search.value = option.dataset.label;
     hidden.value = option.dataset.id;
     search.setCustomValidity("");
+    if (!isSupervisor) syncReportingSupervisors(picker.closest("dialog"));
     close();
     search.focus({ preventScroll: true });
   }));
   search.addEventListener("keydown", event => {
     if (event.key === "Escape") close();
+    if (event.key === "ArrowDown" && list.hidden && hidden.value) open(true);
     if (event.key === "ArrowDown" && !list.hidden) {
       const first = options.find(option => !option.hidden);
       if (first) { event.preventDefault(); first.focus(); }
@@ -550,6 +588,7 @@ document.querySelectorAll("[data-open-dialog]").forEach((button) => {
     if (dialog.id === "createReportingDialog") {
       setReportingPicker(dialog, "employee_assignment_id", button.dataset.reportingAssignmentId ?? "");
       setReportingPicker(dialog, "supervisor_assignment_id", "");
+      syncReportingSupervisors(dialog);
     }
     if (button.dataset.startDate) {
       const date = dialog.querySelector("[data-assessment-start-date]");
@@ -883,6 +922,7 @@ document.querySelectorAll("[data-edit-reporting]").forEach((button) => {
     form.action = `/master/employee-reporting-lines/${button.dataset.id}/update`;
     setReportingPicker(dialog, "employee_assignment_id", button.dataset.employeeAssignmentId ?? "");
     setReportingPicker(dialog, "supervisor_assignment_id", button.dataset.supervisorAssignmentId ?? "");
+    syncReportingSupervisors(dialog);
     form.elements.started_at.value = button.dataset.startedAt ?? "";
     form.elements.ended_at.value = button.dataset.endedAt ?? "";
     dialog.showModal();

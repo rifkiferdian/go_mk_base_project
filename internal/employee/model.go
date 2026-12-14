@@ -47,6 +47,9 @@ type ReportingLine struct {
 type Option struct {
 	ID           uint64
 	DepartmentID uint64
+	EmployeeID   uint64
+	RankOrder    uint16
+	LevelCode    string
 	Label        string
 }
 

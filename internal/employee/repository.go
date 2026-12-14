@@ -212,6 +212,27 @@ func (r *Repository) ReportingLine(ctx context.Context, id uint64) (ReportingLin
 	e := r.db.QueryRowContext(ctx, `SELECT rl.id,rl.employee_assignment_id,rl.supervisor_assignment_id,e.employee_number,e.name,p.name,d.name,s.name,se.employee_number,se.name,sp.name,DATE_FORMAT(rl.started_at,'%Y-%m-%d'),COALESCE(DATE_FORMAT(rl.ended_at,'%Y-%m-%d'),''),rl.ended_at IS NULL FROM employee_reporting_lines rl JOIN employee_assignments a ON a.id=rl.employee_assignment_id JOIN employees e ON e.id=a.employee_id JOIN positions p ON p.id=a.position_id JOIN departments d ON d.id=a.department_id JOIN stores s ON s.id=a.store_id JOIN employee_assignments sa ON sa.id=rl.supervisor_assignment_id JOIN employees se ON se.id=sa.employee_id JOIN positions sp ON sp.id=sa.position_id WHERE rl.id=? AND `+storescope.SQL(ctx, "a.store_id")+` AND `+storescope.SQL(ctx, "sa.store_id"), id).Scan(&x.ID, &x.EmployeeAssignmentID, &x.SupervisorAssignmentID, &x.EmployeeNumber, &x.EmployeeName, &x.EmployeePosition, &x.EmployeeDepartment, &x.EmployeeStore, &x.SupervisorNumber, &x.SupervisorName, &x.SupervisorPosition, &x.StartedAt, &x.EndedAt, &x.Current)
 	return x, e
 }
+func (r *Repository) ReportingAssignmentOptions(ctx context.Context) ([]Option, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT a.id,e.id,jl.rank_order,jl.code,CONCAT(e.employee_number,' - ',e.name,' (',jl.name,', ',p.name,', ',s.name,')') FROM employee_assignments a JOIN employees e ON e.id=a.employee_id AND e.status='active' JOIN positions p ON p.id=a.position_id JOIN job_levels jl ON jl.id=p.job_level_id JOIN stores s ON s.id=a.store_id AND s.status='active' AND s.deleted_at IS NULL WHERE a.ended_at IS NULL AND `+storescope.SQL(ctx, "a.store_id")+` ORDER BY e.name,a.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Option
+	for rows.Next() {
+		var x Option
+		if err = rows.Scan(&x.ID, &x.EmployeeID, &x.RankOrder, &x.LevelCode, &x.Label); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+func (r *Repository) ValidReportingHierarchy(ctx context.Context, employeeAssignmentID, supervisorAssignmentID uint64) (bool, error) {
+	var valid bool
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM employee_assignments a JOIN employees e ON e.id=a.employee_id AND e.status='active' JOIN positions p ON p.id=a.position_id JOIN job_levels jl ON jl.id=p.job_level_id JOIN employee_assignments sa ON sa.id=? AND sa.ended_at IS NULL JOIN employees se ON se.id=sa.employee_id AND se.status='active' JOIN positions sp ON sp.id=sa.position_id JOIN job_levels sl ON sl.id=sp.job_level_id WHERE a.id=? AND a.ended_at IS NULL AND a.employee_id<>sa.employee_id AND sl.rank_order<jl.rank_order AND `+storescope.SQL(ctx, "a.store_id")+` AND `+storescope.SQL(ctx, "sa.store_id")+`)`, supervisorAssignmentID, employeeAssignmentID).Scan(&valid)
+	return valid, err
+}
 func (r *Repository) CreateReportingLine(ctx context.Context, x ReportingLineInput) error {
 	_, e := r.db.ExecContext(ctx, `INSERT INTO employee_reporting_lines(employee_assignment_id,supervisor_assignment_id,started_at,ended_at) VALUES(?,?,?,?)`, x.EmployeeAssignmentID, x.SupervisorAssignmentID, x.StartedAt, nullableString(x.EndedAt))
 	return e

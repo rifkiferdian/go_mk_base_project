@@ -16,6 +16,7 @@ var (
 	ErrInvalid   = errors.New("invalid employee data")
 	ErrDuplicate = errors.New("duplicate employee data")
 	ErrInUse     = errors.New("employee data in use")
+	ErrHierarchy = errors.New("supervisor must have a higher job level")
 )
 
 type Service struct{ repository *Repository }
@@ -274,6 +275,13 @@ func (s *Service) validateReporting(c context.Context, x ReportingLineInput) err
 	b, e := s.repository.Assignment(c, x.SupervisorAssignmentID)
 	if e != nil || a.EmployeeID == b.EmployeeID {
 		return ErrInvalid
+	}
+	valid, err := s.repository.ValidReportingHierarchy(c, x.EmployeeAssignmentID, x.SupervisorAssignmentID)
+	if err != nil {
+		return err
+	}
+	if !valid {
+		return ErrHierarchy
 	}
 	return nil
 }
