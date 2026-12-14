@@ -246,9 +246,12 @@ func (h *Handler) ReportingLines(c *gin.Context) {
 		return
 	}
 	current := 0
+	unassigned := 0
 	for _, x := range items {
 		if x.Current {
 			current++
+		} else if x.ID == 0 {
+			unassigned++
 		}
 	}
 	supervisorAssignments := []Option{}
@@ -258,7 +261,7 @@ func (h *Handler) ReportingLines(c *gin.Context) {
 			supervisorAssignments = append(supervisorAssignments, Option{ID: item.ID, Label: fmt.Sprintf("%s - %s (%s, %s)", assignment.EmployeeNumber, assignment.EmployeeName, assignment.PositionName, assignment.StoreName)})
 		}
 	}
-	h.render(c, "employee/reporting_lines.html", "employee-reporting-lines", gin.H{"Title": "Struktur Supervisi", "ReportingLines": items, "Assignments": options, "SupervisorAssignments": supervisorAssignments, "ReportingCount": len(items), "CurrentCount": current})
+	h.render(c, "employee/reporting_lines.html", "employee-reporting-lines", gin.H{"Title": "Struktur Supervisi", "ReportingLines": items, "Assignments": options, "SupervisorAssignments": supervisorAssignments, "ReportingCount": len(items), "CurrentCount": current, "UnassignedCount": unassigned})
 }
 func (h *Handler) CreateReportingLine(c *gin.Context) {
 	if !h.csrf(c, "employee-reporting-lines") {

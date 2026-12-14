@@ -471,10 +471,86 @@ if (hrdDetailModal) {
   });
 }
 
+function setReportingPicker(dialog, name, id) {
+  const hidden = dialog.querySelector(`[data-reporting-id][name="${name}"]`);
+  const picker = hidden?.closest("[data-reporting-picker]");
+  const search = picker?.querySelector("[data-reporting-search]");
+  const option = [...picker?.querySelectorAll("[data-reporting-option]") ?? []].find(item => item.dataset.id === String(id));
+  if (!hidden || !search) return;
+  hidden.value = option ? option.dataset.id : "";
+  search.value = option ? option.dataset.label : "";
+  search.setCustomValidity("");
+  const list = picker.querySelector("[data-reporting-options]");
+  list.hidden = true;
+  search.setAttribute("aria-expanded", "false");
+}
+
+document.querySelectorAll("[data-reporting-picker]").forEach((picker) => {
+  const search = picker.querySelector("[data-reporting-search]");
+  const hidden = picker.querySelector("[data-reporting-id]");
+  const list = picker.querySelector("[data-reporting-options]");
+  const options = [...picker.querySelectorAll("[data-reporting-option]")];
+  const empty = picker.querySelector("[data-reporting-empty]");
+  const close = () => { list.hidden = true; search.setAttribute("aria-expanded", "false"); };
+  const open = () => {
+    const query = search.value.trim().toLocaleLowerCase("id-ID");
+    let matches = 0;
+    options.forEach(option => {
+      option.hidden = !option.dataset.label.toLocaleLowerCase("id-ID").includes(query);
+      if (!option.hidden) matches++;
+    });
+    empty.hidden = matches !== 0;
+    list.hidden = false;
+    search.setAttribute("aria-expanded", "true");
+  };
+  search.addEventListener("focus", () => { if (!hidden.value) open(); });
+  search.addEventListener("input", () => { hidden.value = ""; search.setCustomValidity(""); open(); });
+  options.forEach(option => option.addEventListener("click", () => {
+    search.value = option.dataset.label;
+    hidden.value = option.dataset.id;
+    search.setCustomValidity("");
+    close();
+    search.focus({ preventScroll: true });
+  }));
+  search.addEventListener("keydown", event => {
+    if (event.key === "Escape") close();
+    if (event.key === "ArrowDown" && !list.hidden) {
+      const first = options.find(option => !option.hidden);
+      if (first) { event.preventDefault(); first.focus(); }
+    }
+  });
+  list.addEventListener("keydown", event => {
+    if (event.key === "Escape") { close(); search.focus(); }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const visible = options.filter(option => !option.hidden);
+      const next = visible[visible.indexOf(document.activeElement) + (event.key === "ArrowDown" ? 1 : -1)];
+      if (next) { event.preventDefault(); next.focus(); }
+    }
+  });
+  document.addEventListener("pointerdown", event => { if (!picker.contains(event.target)) close(); });
+});
+
+document.querySelectorAll("#createReportingDialog form, #editReportingDialog form").forEach(form => {
+  form.addEventListener("submit", event => {
+    for (const picker of form.querySelectorAll("[data-reporting-picker]")) {
+      if (picker.querySelector("[data-reporting-id]").value) continue;
+      event.preventDefault();
+      const search = picker.querySelector("[data-reporting-search]");
+      search.setCustomValidity("Pilih data dari hasil pencarian.");
+      search.reportValidity();
+      return;
+    }
+  });
+});
+
 document.querySelectorAll("[data-open-dialog]").forEach((button) => {
   button.addEventListener("click", () => {
     const dialog = document.getElementById(button.dataset.openDialog);
     if (!dialog) return;
+    if (dialog.id === "createReportingDialog") {
+      setReportingPicker(dialog, "employee_assignment_id", button.dataset.reportingAssignmentId ?? "");
+      setReportingPicker(dialog, "supervisor_assignment_id", "");
+    }
     if (button.dataset.startDate) {
       const date = dialog.querySelector("[data-assessment-start-date]");
       if (date) {
@@ -805,8 +881,8 @@ document.querySelectorAll("[data-edit-reporting]").forEach((button) => {
     const form = document.getElementById("editReportingForm");
     if (!dialog || !form) return;
     form.action = `/master/employee-reporting-lines/${button.dataset.id}/update`;
-    form.elements.employee_assignment_id.value = button.dataset.employeeAssignmentId ?? "";
-    form.elements.supervisor_assignment_id.value = button.dataset.supervisorAssignmentId ?? "";
+    setReportingPicker(dialog, "employee_assignment_id", button.dataset.employeeAssignmentId ?? "");
+    setReportingPicker(dialog, "supervisor_assignment_id", button.dataset.supervisorAssignmentId ?? "");
     form.elements.started_at.value = button.dataset.startedAt ?? "";
     form.elements.ended_at.value = button.dataset.endedAt ?? "";
     dialog.showModal();
