@@ -13,10 +13,11 @@ import (
 )
 
 var (
-	ErrInvalid   = errors.New("invalid employee data")
-	ErrDuplicate = errors.New("duplicate employee data")
-	ErrInUse     = errors.New("employee data in use")
-	ErrHierarchy = errors.New("supervisor must have a higher job level")
+	ErrInvalid            = errors.New("invalid employee data")
+	ErrDuplicate          = errors.New("duplicate employee data")
+	ErrInUse              = errors.New("employee data in use")
+	ErrHierarchy          = errors.New("supervisor must have a higher job level")
+	ErrReportingDuplicate = errors.New("duplicate supervisor relation")
 )
 
 type Service struct{ repository *Repository }
@@ -247,7 +248,11 @@ func (s *Service) CreateReportingLine(c context.Context, x ReportingLineInput) e
 	if e := s.validateReporting(c, x); e != nil {
 		return e
 	}
-	return dbErr(s.repository.CreateReportingLine(c, x))
+	err := dbErr(s.repository.CreateReportingLine(c, x))
+	if errors.Is(err, ErrDuplicate) {
+		return ErrReportingDuplicate
+	}
+	return err
 }
 func (s *Service) UpdateReportingLine(c context.Context, id uint64, x ReportingLineInput) error {
 	if _, e := s.repository.ReportingLine(c, id); e != nil {
@@ -256,7 +261,11 @@ func (s *Service) UpdateReportingLine(c context.Context, id uint64, x ReportingL
 	if e := s.validateReporting(c, x); e != nil {
 		return e
 	}
-	return dbErr(s.repository.UpdateReportingLine(c, id, x))
+	err := dbErr(s.repository.UpdateReportingLine(c, id, x))
+	if errors.Is(err, ErrDuplicate) {
+		return ErrReportingDuplicate
+	}
+	return err
 }
 func (s *Service) DeleteReportingLine(c context.Context, id uint64) error {
 	if _, e := s.repository.ReportingLine(c, id); e != nil {
