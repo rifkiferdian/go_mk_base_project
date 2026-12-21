@@ -37,6 +37,7 @@ var definitions = []definition{
 	{group: "Menu utama", key: "dashboard", label: "Dashboard", url: "/"},
 	{group: "Penilaian", key: "trainee-assessments", label: "Penilaian Trainee Khusus", url: "/assessments", permission: "trainee_assessments.view"},
 	{group: "Penilaian", key: "hrd-assessments", label: "Penilaian Umum HRD", url: "/hrd-assessments", permission: "hrd_assessments.view"},
+	{group: "Penilaian", key: "trainee-interviews", label: "Wawancara Akhir Trainee", url: "/trainee-interviews", permission: "trainee_interviews.view"},
 	{group: "Laporan", key: "trainee-assessment-reports", label: "Laporan Penilaian Khusus", url: "/reports/trainee-assessments", permission: "trainee_assessment_reports.view"},
 	{group: "Laporan", key: "hrd-reports", label: "Laporan Bulanan HRD Umum", url: "/reports/hrd-assessments", permission: "hrd_assessments.view"},
 	{group: "Laporan", key: "employee-reports", label: "Laporan per Karyawan", url: "/reports/employees", permission: "employee_reports.view"},

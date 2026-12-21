@@ -81,3 +81,9 @@ Jalankan `000027_trainee_special_deductions.up.sql` sebelum menggunakan potongan
 ## Migrasi 000028
 
 Jalankan `000028_trainee_assessment_admin_hrd_access.up.sql` untuk menambah permission `trainee_assessments.view_all`. Permission ini menentukan apakah daftar dan form Penilaian Trainee Khusus menampilkan seluruh karyawan pada store yang diizinkan; tanpa permission, hanya bawahan langsung yang muncul. Migrasi memberi permission tersebut kepada role superadmin, admin, dan HRD yang tersedia, serta izin membuka/menginput penilaian kepada admin dan HRD. Permission dapat diubah melalui menu Role tanpa mengubah kode.
+
+## Migrasi 000029
+
+Jalankan `000029_trainee_interviews.up.sql` untuk menu **Wawancara Akhir Trainee**. Satu hasil wawancara per karyawan menyimpan tanggal, hasil (lolos, lolos dengan evaluasi, tidak lolos), catatan, dan pengguna yang menginput. Hasil hanya dapat diinput sekali dan selanjutnya ditampilkan sebagai detail tanpa pengeditan. Daftar menampilkan seluruh trainee aktif, mendahulukan yang belum diinput, dengan kartu jumlah dan filter status. Data mengikuti cakupan store penempatan aktif karyawan dan permission akun, termasuk ketika karyawan berpindah store. Pembuatan hanya tersedia untuk karyawan aktif berstatus trainee yang belum memiliki hasil wawancara.
+
+Permission `trainee_interviews.view` dan `trainee_interviews.manage` diberikan kepada role Personalia, HRD, dan superadmin. Role `personalia` dibuat jika belum ada; migrasi tidak mengubah penugasan role pengguna. Catatan bersifat opsional, maksimal 5.000 karakter. Fitur ini tidak mengubah status kepegawaian secara otomatis.

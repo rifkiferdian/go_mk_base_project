@@ -34,6 +34,7 @@ import (
 	storeManagement "mksiaga/internal/store"
 	"mksiaga/internal/team"
 	"mksiaga/internal/traineeassessment"
+	"mksiaga/internal/traineeinterview"
 	userManagement "mksiaga/internal/user"
 	"mksiaga/internal/view"
 )
@@ -111,6 +112,9 @@ func New(cfg config.Config, db *sql.DB, webRoot string) (*gin.Engine, error) {
 		userHandler := userManagement.NewHandler(cfg.AppName, userManagement.NewService(userManagement.NewRepository(db)), navigationService)
 		teamHandler := team.NewHandler(cfg.AppName, team.NewRepository(db), navigationService)
 		hrdAssessmentHandler := hrdassessment.NewHandler(cfg.AppName, db, navigationService)
+		interviewHandler := traineeinterview.NewHandler(cfg.AppName, db, navigationService)
+		authorized.GET("/trainee-interviews", auth.RequirePermission(db, "trainee_interviews.view"), interviewHandler.Index)
+		authorized.POST("/trainee-interviews", auth.RequirePermission(db, "trainee_interviews.manage"), interviewHandler.Save)
 		authorized.GET("/hrd-assessments", auth.RequirePermission(db, "hrd_assessments.view"), hrdAssessmentHandler.Index)
 		authorized.GET("/hrd-assessments/new", auth.RequirePermission(db, "hrd_assessments.manage"), hrdAssessmentHandler.Form)
 		authorized.GET("/hrd-assessments/monthly", auth.RequirePermission(db, "hrd_assessments.view"), hrdAssessmentHandler.Monthly)

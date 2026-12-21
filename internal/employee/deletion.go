@@ -22,6 +22,7 @@ var deletionRelations = []struct{ label, table, condition string }{
 	{"Penilaian HRD beserta rincian pelanggaran", "hrd_monthly_assessments", "employee_id=?"},
 	{"Akun login yang akan dilepas (akun tetap disimpan)", "users", "employee_id=?"},
 	{"Penilaian karyawan lain yang tetap disimpan; tautan penempatan penilai dilepas", "trainee_assessments", "assessor_assignment_id IN (SELECT id FROM employee_assignments WHERE employee_id=?) AND (trainee_employee_id IS NULL OR trainee_employee_id<>?)"},
+	{"Hasil wawancara akhir trainee", "trainee_interviews", "employee_id=?"},
 }
 
 func deletionArgs(condition string, id uint64) []any {
@@ -82,7 +83,7 @@ func (r *Repository) deleteEmployeeWithRelations(ctx context.Context, id uint64)
 		return err
 	}
 	// Delete dependent records before assignments and the employee itself.
-	for _, index := range []int{4, 5, 3, 2, 0, 1} {
+	for _, index := range []int{8, 4, 5, 3, 2, 0, 1} {
 		relation := deletionRelations[index]
 		if _, err = tx.ExecContext(ctx, "DELETE FROM "+relation.table+" WHERE "+relation.condition, deletionArgs(relation.condition, id)...); err != nil {
 			return err

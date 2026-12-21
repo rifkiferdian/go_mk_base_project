@@ -1551,6 +1551,10 @@ document.querySelectorAll("[data-access-filter]").forEach((filter) => {
     table.querySelectorAll("[data-filter-export]").forEach(link => {
       const url = new URL(link.href, window.location.href);
       const values = { search: search?.value.trim() ?? "", store: store?.value ?? "", position: guard?.value ?? "", status: status?.value ?? "", result: extra?.value ?? "" };
+      if (link.dataset?.exportSort === "true") {
+        values.sort = numericSortKey ?? "";
+        values.direction = numericSortKey ? (numericSortDirection === 1 ? "asc" : "desc") : "";
+      }
       Object.entries(values).forEach(([key,value]) => {
         if (value) url.searchParams.set(key,value);
         else url.searchParams.delete(key);

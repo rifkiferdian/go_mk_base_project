@@ -34,8 +34,9 @@ test(`nested HRD filters resolve table/filter/pagination (show all: ${defaultSho
   const tbody = { insertBefore(row) { domOrder.splice(domOrder.indexOf(row), 1); domOrder.push(row); } };
   rows.forEach((row, index) => { row.parentElement = tbody; row.dataset.findingsCount = index === 29 ? '' : String((29 - index) % 7); });
   const exportLink = { href: 'http://localhost/reports/hrd-assessments?period=2026-12&export=excel' };
+  const sortedExportLink = { href: 'http://localhost/trainee-interviews?export=excel', dataset: { exportSort: 'true' } };
   const table = { ...element(), matches: selector => selector === '[data-filter-table]',
-    querySelectorAll: selector => selector === '[data-filter-export]' ? [exportLink] : selector === '[data-sort-number]' ? numericButtons : rows, querySelector: selector => selector === '[data-sort-findings]' ? sortButton : empty };
+    querySelectorAll: selector => selector === '[data-filter-export]' ? [exportLink, sortedExportLink] : selector === '[data-sort-number]' ? numericButtons : rows, querySelector: selector => selector === '[data-sort-findings]' ? sortButton : empty };
   const paginationButtons = element(), paginationInfo = element(), pageSize = element();
   pageSize.value = '25';
   const pagination = { ...element(), querySelector: selector => ({ '[data-pagination-buttons]': paginationButtons, '[data-pagination-info]': paginationInfo, '[data-page-size]': pageSize })[selector] ?? null };
@@ -148,6 +149,14 @@ test(`nested HRD filters resolve table/filter/pagination (show all: ${defaultSho
   controls.store.value = 'MK-1'; controls.store.listeners.change();
   values = domOrder.filter(row => !row.classList.hidden).map(row => Number(row.dataset.specialDeduction));
   assert.deepEqual(values, [...values].sort((a,b) => b-a));
+
+  const exportURL = new URL(sortedExportLink.href);
+  assert.equal(exportURL.searchParams.get('store'), 'MK-1');
+  assert.equal(exportURL.searchParams.get('sort'), 'specialDeduction');
+  assert.equal(exportURL.searchParams.get('direction'), 'desc');
+  assert.equal(new URL(exportLink.href).searchParams.has('sort'), false);
+  controls.reset.listeners.click();
+  assert.equal(new URL(sortedExportLink.href).searchParams.has('store'), false);
 
 });
 }
