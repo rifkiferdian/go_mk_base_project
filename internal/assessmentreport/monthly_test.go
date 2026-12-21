@@ -21,7 +21,7 @@ import (
 
 func TestMonthlyTemplateAndExcel(t *testing.T) {
 	results := []RecentResult{
-		{EmployeeName: "Nama & Contoh", EmployeeNumber: "00123", PositionName: "Kasir", AverageScore: 4.25, Rating: "SESUAI STANDAR"},
+		{ID: 12, EmployeeName: "Nama & Contoh", EmployeeNumber: "00123", PositionName: "Kasir", AverageScore: 4.25, Rating: "SESUAI STANDAR"},
 		{EmployeeName: "Belum Ada Penilaian", EmployeeNumber: "00124", Pending: true},
 		{EmployeeName: "Masih Draft", EmployeeNumber: "00125", Pending: true, Draft: true},
 	}
@@ -36,6 +36,9 @@ func TestMonthlyTemplateAndExcel(t *testing.T) {
 	}
 	if strings.Contains(w.Body.String(), "Penilaian terbaru") || !strings.Contains(w.Body.String(), "Rekap staff · Juli 2026") {
 		t.Fatal("monthly section missing")
+	}
+	if !strings.Contains(w.Body.String(), "/reports/trainee-assessments/12/print") || strings.Contains(w.Body.String(), "/reports/trainee-assessments/0/print") {
+		t.Fatal("print links must reference saved final assessments only")
 	}
 	for _, text := range []string{"Belum Ada Penilaian", "Masih Draft", "Belum dinilai", `data-filter-status="unreviewed"`, `data-filter-status="draft"`, `data-filter-status="final"`} {
 		if !strings.Contains(w.Body.String(), text) {

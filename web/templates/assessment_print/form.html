@@ -1,0 +1,23 @@
+{{define "base"}}
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Penilaian Khusus - {{.Form.Name}} - Bulan {{.Form.Month}}</title><link rel="stylesheet" href="/static/css/assessment-print.css?v=20261221"></head>
+<body>
+<div class="print-toolbar"><div><strong>Pratinjau formulir penilaian</strong><span>Ukuran A4 · Pilih Cetak untuk mencetak atau menyimpan PDF.</span></div><button id="printAssessment" type="button">Cetak / Simpan PDF</button></div>
+<article class="print-sheet">
+  <header class="form-header"><div><p class="eyebrow">MANNA KAMPUS · PENILAIAN KHUSUS</p><h1>Form Penilaian Apresiasi Trainee</h1><p class="subtitle">Hasil penilaian atasan langsung</p></div><div class="document-id"><span>DOKUMEN PENILAIAN</span><strong>#{{.Form.ID}}</strong><small>Final · {{.Form.Date}}</small></div></header>
+  <section class="identity" aria-label="Identitas penilaian">
+    <dl><div><dt>Nama karyawan</dt><dd>{{.Form.Name}}</dd></div><div><dt>NIK</dt><dd>{{.Form.Number}}</dd></div><div><dt>Jabatan / bagian</dt><dd>{{.Form.Position}}{{if .Form.Department}} / {{.Form.Department}}{{end}}</dd></div><div><dt>Store</dt><dd>{{.Form.Store}}</dd></div></dl>
+    <dl><div><dt>Bulan pelatihan</dt><dd>Bulan ke-{{.Form.Month}}</dd></div><div><dt>Periode soal</dt><dd>{{if .Form.Period}}{{.Form.Period}}{{else}}-{{end}}</dd></div><div><dt>Tanggal penilaian</dt><dd>{{.Form.Date}}</dd></div><div><dt>Penilai</dt><dd>{{.Form.Assessor}}</dd></div></dl>
+  </section>
+  <table class="assessment-table"><colgroup><col class="number-col"><col class="aspect-col"><col class="item-col"><col><col class="weight-col"><col class="score-col"></colgroup><thead><tr><th>No.</th><th>Aspek</th><th colspan="2">Subaspek / indikator penilaian</th><th>Bobot</th><th>Nilai<br><small>(1–5)</small></th></tr></thead><tbody>
+  {{range $i,$aspect := .Form.Aspects}}{{range $j,$detail := $aspect.Details}}<tr>{{if eq $j 0}}<td rowspan="{{len $aspect.Details}}" class="center">{{addOne $i}}</td><td rowspan="{{len $aspect.Details}}" class="aspect-name">{{$aspect.Name}}</td>{{end}}<td class="center item-number">{{addOne $j}}</td><td class="question">{{$detail.Question}}{{if $detail.Rule}}<small class="score-rule">Hasil pengamatan: {{$detail.Rule}}</small>{{end}}</td><td class="center">{{printf "%g" $detail.Weight}}</td><td class="center score">{{if $detail.Score.Valid}}{{$detail.Score.Int64}}{{else}}-{{end}}</td></tr>{{end}}{{else}}<tr><td colspan="6" class="center">Rincian penilaian tidak tersedia.</td></tr>{{end}}
+  </tbody></table>
+  <section class="results" aria-label="Hasil penilaian"><div class="calculation"><h2>Rekap nilai</h2><dl><div><dt>Total skor × bobot</dt><dd>{{printf "%.2f" .Form.TotalScore}}</dd></div><div><dt>Total bobot</dt><dd>{{printf "%.2f" .Form.TotalWeight}}</dd></div><div><dt>Rata-rata berbobot</dt><dd>{{printf "%.2f" .Form.RawAverage}}</dd></div></dl><p>Rata-rata berbobot = total (skor × bobot) ÷ total bobot.</p></div><div class="final-result"><span>NILAI AKHIR</span><strong>{{printf "%.2f" .Form.Average}}<small> / 5</small></strong><b>{{if .Form.Rating}}{{.Form.Rating}}{{else}}Kategori tidak tercatat{{end}}</b><p>Potongan: {{printf "%g" .Form.Deduction}}%</p></div></section>
+  {{if .Form.SpecialReason}}<section class="special-finding"><h2>Temuan khusus</h2><p>{{.Form.SpecialReason}}</p><small>Nilai akhir dan kategori mengikuti hasil final yang tersimpan, termasuk aturan potongan khusus.</small></section>{{end}}
+  <section class="notes"><h2>Catatan penilai</h2><p>{{if .Form.Notes}}{{.Form.Notes}}{{else}}Tidak ada catatan.{{end}}</p></section>
+  <section class="signatures" aria-label="Pengesahan"><div><p>Tempat / tanggal: ____________________</p><h2>Penilai / atasan langsung</h2><div class="signature-space"></div><strong>{{.Form.Assessor}}</strong>{{if .Form.AssessorPosition}}<small>{{.Form.AssessorPosition}}</small>{{end}}</div><div><p>Tempat / tanggal: ____________________</p><h2>Karyawan yang dinilai</h2><div class="signature-space"></div><strong>{{.Form.Name}}</strong><small>NIK {{.Form.Number}}</small></div></section>
+  <footer class="form-footer"><span>{{.AppName}} · Form Penilaian Apresiasi Trainee</span><span>Dokumen #{{.Form.ID}} · {{.Form.Date}}</span></footer>
+</article>
+<script>document.getElementById('printAssessment').addEventListener('click', function () { window.print(); });</script>
+</body></html>
+{{end}}

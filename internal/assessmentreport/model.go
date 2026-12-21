@@ -24,6 +24,7 @@ type Performance struct {
 }
 
 type RecentResult struct {
+	ID             uint64
 	Pending        bool
 	Draft          bool
 	EmployeeName   string

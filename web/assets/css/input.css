@@ -2,6 +2,30 @@
 @source "../../templates";
 @source "../../static/js";
 
+.question-heatmap-scroll { max-height: 34rem; overflow: auto; border: 1px solid #e2e8f0; border-radius: .75rem; background: white; }
+.question-heatmap { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: .75rem; }
+.question-heatmap th, .question-heatmap td { padding: .625rem; border-bottom: 1px solid #e2e8f0; }
+.question-heatmap thead th { position: sticky; top: 0; z-index: 2; background: #f8fafc; color: #475569; }
+.question-heatmap .heatmap-question { position: sticky; left: 0; z-index: 1; min-width: 15rem; max-width: 25rem; width: 40%; background: white; border-right: 1px solid #e2e8f0; font-weight: 500; line-height: 1.65; overflow-wrap: anywhere; }
+.question-heatmap thead .heatmap-question { z-index: 3; background: #f8fafc; font-weight: 700; }
+.heatmap-aspect { display: block; margin-bottom: .2rem; color: #ea580c; font-size: .625rem; font-weight: 700; text-transform: uppercase; }
+.heatmap-month { min-width: 6.5rem; text-align: center; }
+.heatmap-month strong, .heatmap-month small { display: block; white-space: nowrap; }
+.heatmap-month small { margin-top: .25rem; font-size: .625rem; font-weight: 400; color: #94a3b8; }
+.question-heatmap td { text-align: center; }
+.question-heatmap tbody tr:hover .heatmap-question { background: #fff7ed; }
+.question-heatmap tr:last-child th, .question-heatmap tr:last-child td { border-bottom: 0; }
+.heatmap-score { display: inline-grid; place-items: center; width: 3rem; height: 2.5rem; border: 1px solid transparent; border-radius: .625rem; font-size: 1rem; font-weight: 700; cursor: pointer; }
+.heatmap-score:hover { filter: brightness(.96); }
+.heatmap-score:focus-visible, .question-heatmap-scroll:focus-visible { outline: 2px solid #f97316; outline-offset: 2px; }
+.heatmap-key { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: .375rem; font-weight: 700; }
+.heatmap-score-1 { background: #ffe4e6; color: #be123c; }
+.heatmap-score-2 { background: #ffedd5; color: #c2410c; }
+.heatmap-score-3 { background: #fef3c7; color: #92400e; }
+.heatmap-score-4 { background: #dbeafe; color: #1d4ed8; }
+.heatmap-score-5 { background: #d1fae5; color: #047857; }
+.heatmap-missing { background: #f1f5f9; color: #94a3b8; cursor: default; }
+
 .hrd-settings-tabs {
   display: inline-flex;
   flex-wrap: wrap;
