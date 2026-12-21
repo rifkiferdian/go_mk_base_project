@@ -42,11 +42,12 @@ h2 { margin: 0 0 9px; font-size: 10px; text-transform: uppercase; letter-spacing
 .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; margin-top: 22px; break-inside: avoid; }.signatures p { margin: 0 0 9px; font-size: 9px; }.signatures h2 { margin: 0; }.signature-space { height: 58px; }.signatures strong { display: block; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 10px; }.signatures small { display: block; margin-top: 4px; font-size: 9px; color: #64748b; }
 .form-footer { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #e2e8f0; margin-top: 22px; padding-top: 8px; font-size: 8px; color: #64748b; }
 @media screen and (max-width: 820px) { .print-toolbar { padding: 12px; margin: 0; flex-wrap: wrap; }.print-sheet { margin-left: 12px; margin-right: 12px; } }
-@page { size: A4 portrait; margin: 12mm; }
+/* Keep the inset in the document itself, including when browser margins are None. */
+@page { size: A4 portrait; margin: 0; }
 @media print {
  body { background: white; color: #111827; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
  .print-toolbar { display: none; }
- .print-sheet { width: 100%; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+ .print-sheet { width: 100%; min-height: 0; margin: 0; padding: 12mm; box-shadow: none; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
  thead { display: table-header-group; }
  tr { break-inside: avoid; }
  .identity, .form-header, .special-finding { break-inside: avoid; }
