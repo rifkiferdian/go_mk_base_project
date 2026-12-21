@@ -1,9 +1,10 @@
 {{define "base"}}
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Penilaian Khusus - {{.Form.Name}} - Bulan {{.Form.Month}}</title><link rel="stylesheet" href="/static/css/assessment-print.css?v=20261221-print-padding"></head>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Penilaian Khusus - {{.Form.Name}} - Bulan {{.Form.Month}}</title><link rel="stylesheet" href="/static/css/assessment-print.css?v=20261221-readable-print"></head>
 <body>
 <div class="print-toolbar"><div><strong>Pratinjau formulir penilaian</strong><span>Ukuran A4 · Pilih Cetak untuk mencetak atau menyimpan PDF.</span></div><button id="printAssessment" type="button">Cetak / Simpan PDF</button></div>
 <article class="print-sheet">
+<div class="print-content">
   <header class="form-header"><div><p class="eyebrow">MANNA KAMPUS · PENILAIAN KHUSUS</p><h1>Form Penilaian Apresiasi Trainee</h1><p class="subtitle">Hasil penilaian atasan langsung</p></div><div class="document-id"><span>DOKUMEN PENILAIAN</span><strong>#{{.Form.ID}}</strong><small>Final · {{.Form.Date}}</small></div></header>
   <section class="identity" aria-label="Identitas penilaian">
     <dl><div><dt>Nama karyawan</dt><dd>{{.Form.Name}}</dd></div><div><dt>NIK</dt><dd>{{.Form.Number}}</dd></div><div><dt>Jabatan / bagian</dt><dd>{{.Form.Position}}{{if .Form.Department}} / {{.Form.Department}}{{end}}</dd></div><div><dt>Store</dt><dd>{{.Form.Store}}</dd></div></dl>
@@ -17,7 +18,27 @@
   <section class="notes"><h2>Catatan penilai</h2><p>{{if .Form.Notes}}{{.Form.Notes}}{{else}}Tidak ada catatan.{{end}}</p></section>
   <section class="signatures" aria-label="Pengesahan"><div><p>Tempat / tanggal: ____________________</p><h2>Penilai / atasan langsung</h2><div class="signature-space"></div><strong>{{.Form.Assessor}}</strong>{{if .Form.AssessorPosition}}<small>{{.Form.AssessorPosition}}</small>{{end}}</div><div><p>Tempat / tanggal: ____________________</p><h2>Karyawan yang dinilai</h2><div class="signature-space"></div><strong>{{.Form.Name}}</strong><small>NIK {{.Form.Number}}</small></div></section>
   <footer class="form-footer"><span>{{.AppName}} · Form Penilaian Apresiasi Trainee</span><span>Dokumen #{{.Form.ID}} · {{.Form.Date}}</span></footer>
-</article>
-<script>document.getElementById('printAssessment').addEventListener('click', function () { window.print(); });</script>
+</div></article>
+<script>
+(() => {
+  const content = document.querySelector('.print-content');
+  const fitToPage = () => {
+    content.style.zoom = '1';
+    // A4 height minus the 12 mm document padding on both sides, at 96 CSS px/in.
+    const availableHeight = (297 - 24) * 96 / 25.4 - 3;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const height = content.getBoundingClientRect().height;
+      if (height <= availableHeight || height <= 0) break;
+      const zoom = Math.max(0.95, Number(content.style.zoom) * availableHeight / height);
+      content.style.zoom = String(Math.floor(zoom * 10000) / 10000);
+      // Preserve readable text instead of shrinking a long form indefinitely.
+      if (zoom <= 0.95) break;
+    }
+  };
+  window.addEventListener('beforeprint', fitToPage);
+  window.addEventListener('afterprint', () => { content.style.zoom = ''; });
+  document.getElementById('printAssessment').addEventListener('click', () => window.print());
+})();
+</script>
 </body></html>
 {{end}}
