@@ -27,26 +27,31 @@ func TestInterviewTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, manage := range []bool{true, false} {
-		w := httptest.NewRecorder()
-		err = renderer.Instance("trainee_interview/index.html", gin.H{"CanManage": manage, "Items": []Interview{{ID: 1, EmployeeID: 1, Name: "Trainee", Result: "passed_with_evaluation", Notes: "<script>alert(1)</script>"}, {EmployeeID: 2, Name: "Pending trainee"}}}).Render(w)
-		if err != nil {
-			t.Fatal(err)
-		}
-		body := w.Body.String()
-		if !strings.Contains(body, "Belum diinput") || !strings.Contains(body, "Sudah diinput") || !strings.Contains(body, "Pending trainee") {
-			t.Fatal("missing roster statuses")
-		}
-		if strings.Contains(body, "/update") {
-			t.Fatal("interviews must not expose edit controls")
-		}
-		if strings.Contains(body, "<script>alert(1)</script>") {
-			t.Fatal("unescaped interview note")
-		}
-		if !strings.Contains(body, "Lolos dengan evaluasi") {
-			t.Fatal("missing outcome")
-		}
-		if strings.Contains(body, "Simpan hasil wawancara") != manage {
-			t.Fatal("form visibility must follow manage permission")
+		for _, canDelete := range []bool{true, false} {
+			w := httptest.NewRecorder()
+			err = renderer.Instance("trainee_interview/index.html", gin.H{"CanManage": manage, "CanDelete": canDelete, "Items": []Interview{{ID: 1, EmployeeID: 1, Name: "Trainee", Result: "passed_with_evaluation", Notes: "<script>alert(1)</script>"}, {EmployeeID: 2, Name: "Pending trainee"}}}).Render(w)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := w.Body.String()
+			if strings.Contains(body, "/trainee-interviews/1/delete") != canDelete {
+				t.Fatal("delete visibility must follow permission")
+			}
+			if !strings.Contains(body, "Belum diinput") || !strings.Contains(body, "Sudah diinput") || !strings.Contains(body, "Pending trainee") {
+				t.Fatal("missing roster statuses")
+			}
+			if strings.Contains(body, "/update") {
+				t.Fatal("interviews must not expose edit controls")
+			}
+			if strings.Contains(body, "<script>alert(1)</script>") {
+				t.Fatal("unescaped interview note")
+			}
+			if !strings.Contains(body, "Lolos dengan evaluasi") {
+				t.Fatal("missing outcome")
+			}
+			if strings.Contains(body, "Simpan hasil wawancara") != manage {
+				t.Fatal("form visibility must follow manage permission")
+			}
 		}
 	}
 }

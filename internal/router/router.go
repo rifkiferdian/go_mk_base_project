@@ -115,6 +115,7 @@ func New(cfg config.Config, db *sql.DB, webRoot string) (*gin.Engine, error) {
 		interviewHandler := traineeinterview.NewHandler(cfg.AppName, db, navigationService)
 		authorized.GET("/trainee-interviews", auth.RequirePermission(db, "trainee_interviews.view"), interviewHandler.Index)
 		authorized.POST("/trainee-interviews", auth.RequirePermission(db, "trainee_interviews.manage"), interviewHandler.Save)
+		authorized.POST("/trainee-interviews/:id/delete", auth.RequirePermission(db, "trainee_interviews.delete"), interviewHandler.Delete)
 		authorized.GET("/hrd-assessments", auth.RequirePermission(db, "hrd_assessments.view"), hrdAssessmentHandler.Index)
 		authorized.GET("/hrd-assessments/new", auth.RequirePermission(db, "hrd_assessments.manage"), hrdAssessmentHandler.Form)
 		authorized.GET("/hrd-assessments/monthly", auth.RequirePermission(db, "hrd_assessments.view"), hrdAssessmentHandler.Monthly)

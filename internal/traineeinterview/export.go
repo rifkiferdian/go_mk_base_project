@@ -56,7 +56,7 @@ func exportRows(items []Interview, query url.Values) []Interview {
 
 func interviewWorkbook(items []Interview) ([]byte, error) {
 	var sheet strings.Builder
-	sheet.WriteString(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="8" customWidth="1"/><col min="2" max="2" width="42" customWidth="1"/><col min="3" max="7" width="26" customWidth="1"/></cols><sheetData>`)
+	sheet.WriteString(`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="8" customWidth="1"/><col min="2" max="2" width="42" customWidth="1"/><col min="3" max="7" width="26" customWidth="1"/><col min="8" max="8" width="65" customWidth="1"/></cols><sheetData>`)
 	row := func(n int, values []string) {
 		fmt.Fprintf(&sheet, `<row r="%d">`, n)
 		for i, value := range values {
@@ -69,7 +69,7 @@ func interviewWorkbook(items []Interview) ([]byte, error) {
 		}
 		sheet.WriteString(`</row>`)
 	}
-	row(1, []string{"No.", "Staf trainee", "Store", "Tanggal akhir trainee", "Status input", "Tanggal wawancara", "Hasil wawancara"})
+	row(1, []string{"No.", "Staf trainee", "Store", "Tanggal akhir trainee", "Status input", "Tanggal wawancara", "Hasil wawancara", "Catatan"})
 	for i, item := range items {
 		status, result := "Belum diinput", "-"
 		if item.ID != 0 {
@@ -86,9 +86,13 @@ func interviewWorkbook(items []Interview) ([]byte, error) {
 		if store == "" {
 			store = "-"
 		}
-		row(i+2, []string{fmt.Sprint(i + 1), item.Name + "\n" + item.Number, store, end, status, date, result})
+		notes := item.Notes
+		if notes == "" {
+			notes = "-"
+		}
+		row(i+2, []string{fmt.Sprint(i + 1), item.Name + "\n" + item.Number, store, end, status, date, result, notes})
 	}
-	fmt.Fprintf(&sheet, `</sheetData><autoFilter ref="A1:G%d"/></worksheet>`, len(items)+1)
+	fmt.Fprintf(&sheet, `</sheetData><autoFilter ref="A1:H%d"/></worksheet>`, len(items)+1)
 	files := []struct{ name, body string }{
 		{"[Content_Types].xml", `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`},
 		{"_rels/.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},

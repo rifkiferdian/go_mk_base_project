@@ -116,6 +116,11 @@ func (h *Handler) Index(c *gin.Context) {
 		return
 	}
 	done := 0
+	canDelete, err := auth.HasPermission(c.Request.Context(), h.db, userID, userStoreID, "trainee_interviews.delete")
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
 	for _, item := range items {
 		if item.ID != 0 {
 			done++
@@ -135,8 +140,36 @@ func (h *Handler) Index(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
-	c.HTML(http.StatusOK, "trainee_interview/index.html", gin.H{"Title": "Wawancara Akhir Trainee", "Section": "Penilaian", "AppName": h.app, "IsDashboard": true, "Authenticated": true, "UserName": u.Name, "UserInitials": "HR", "StoreName": u.StoreName, "RoleName": u.RoleName, "Menus": menus, "CSRFToken": token, "Items": items, "Total": len(items), "Done": done, "Pending": len(items) - done, "Status": status, "CanManage": canManage, "SuccessMessage": c.Query("success"), "ErrorMessage": c.Query("error")})
+	c.HTML(http.StatusOK, "trainee_interview/index.html", gin.H{"Title": "Wawancara Akhir Trainee", "Section": "Penilaian", "AppName": h.app, "IsDashboard": true, "Authenticated": true, "UserName": u.Name, "UserInitials": "HR", "StoreName": u.StoreName, "RoleName": u.RoleName, "Menus": menus, "CSRFToken": token, "Items": items, "Total": len(items), "Done": done, "Pending": len(items) - done, "Status": status, "CanManage": canManage, "CanDelete": canDelete, "SuccessMessage": c.Query("success"), "ErrorMessage": c.Query("error")})
 }
+func (h *Handler) Delete(c *gin.Context) {
+	if !auth.ValidCSRF(c, c.PostForm("csrf_token")) {
+		c.Redirect(http.StatusSeeOther, "/errors/419")
+		return
+	}
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil || id == 0 {
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	ctx := c.Request.Context()
+	result, err := h.db.ExecContext(ctx, "DELETE FROM trainee_interviews WHERE id=? AND "+storescope.EmployeeSQL(ctx, "trainee_interviews.employee_id"), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	if n == 0 {
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	redirect(c, "success", "Hasil wawancara berhasil dihapus. Trainee dapat diinput kembali.")
+}
+
 func (h *Handler) Save(c *gin.Context) {
 	if !auth.ValidCSRF(c, c.PostForm("csrf_token")) {
 		c.Redirect(http.StatusSeeOther, "/errors/419")

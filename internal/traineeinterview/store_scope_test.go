@@ -77,6 +77,7 @@ func TestInterviewStoreIsolation(t *testing.T) {
 		c.Request = c.Request.WithContext(storescope.With(c.Request.Context(), storescope.Scope{IDs: []uint64{1, 2}}))
 	})
 	r.POST("/interviews", auth.RequirePermission(db, "trainee_interviews.manage"), h.Save)
+	r.POST("/interviews/:id/delete", auth.RequirePermission(db, "trainee_interviews.delete"), h.Delete)
 	post := func(path, employee, result, token string) *httptest.ResponseRecorder {
 		t.Helper()
 		data := url.Values{"employee_id": {employee}, "result": {result}, "interview_date": {"2026-12-21"}, "notes": {"Catatan evaluasi"}, "csrf_token": {token}}
@@ -134,6 +135,34 @@ func TestInterviewStoreIsolation(t *testing.T) {
 	var result string
 	if err = db.QueryRow("SELECT result FROM trainee_interviews WHERE id=1").Scan(&result); err != nil || result != "passed" {
 		t.Fatal("saved result was overwritten")
+	}
+	if w := post("/interviews/1/delete", "", "", "test"); w.Header().Get("Location") != "/errors/403" {
+		t.Fatal("delete must require its own permission")
+	}
+	if _, err = db.Exec("INSERT INTO permissions VALUES(2,'trainee_interviews.delete','web')"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec("INSERT INTO role_permissions VALUES(1,2)"); err != nil {
+		t.Fatal(err)
+	}
+	if w := post("/interviews/1/delete", "", "", "wrong"); w.Header().Get("Location") != "/errors/419" {
+		t.Fatal("delete must check CSRF")
+	}
+	if _, err = db.Exec("INSERT INTO trainee_interviews(employee_id,interview_date,result,notes,interviewer_user_id) VALUES(2,'2026-12-21','passed','forbidden',1)"); err != nil {
+		t.Fatal(err)
+	}
+	if w := post("/interviews/2/delete", "", "", "test"); w.Code != 404 {
+		t.Fatalf("cross-store delete: %d", w.Code)
+	}
+	if w := post("/interviews/1/delete", "", "", "test"); w.Code != 303 || !strings.Contains(w.Header().Get("Location"), "success=") {
+		t.Fatal("authorized delete failed")
+	}
+	var remaining int
+	if err = db.QueryRow("SELECT COUNT(*) FROM trainee_interviews WHERE employee_id=1").Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatal("interview not deleted")
+	}
+	if w := post("/interviews", "1", "passed", "test"); !strings.Contains(w.Header().Get("Location"), "success=") {
+		t.Fatal("trainee cannot be entered again after deletion")
 	}
 	if _, err = db.Exec(`DELETE FROM role_permissions`); err != nil {
 		t.Fatal(err)

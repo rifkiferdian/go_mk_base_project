@@ -87,3 +87,7 @@ Jalankan `000028_trainee_assessment_admin_hrd_access.up.sql` untuk menambah perm
 Jalankan `000029_trainee_interviews.up.sql` untuk menu **Wawancara Akhir Trainee**. Satu hasil wawancara per karyawan menyimpan tanggal, hasil (lolos, lolos dengan evaluasi, tidak lolos), catatan, dan pengguna yang menginput. Hasil hanya dapat diinput sekali dan selanjutnya ditampilkan sebagai detail tanpa pengeditan. Daftar menampilkan seluruh trainee aktif, mendahulukan yang belum diinput, dengan kartu jumlah dan filter status. Data mengikuti cakupan store penempatan aktif karyawan dan permission akun, termasuk ketika karyawan berpindah store. Pembuatan hanya tersedia untuk karyawan aktif berstatus trainee yang belum memiliki hasil wawancara.
 
 Permission `trainee_interviews.view` dan `trainee_interviews.manage` diberikan kepada role Personalia, HRD, dan superadmin. Role `personalia` dibuat jika belum ada; migrasi tidak mengubah penugasan role pengguna. Catatan bersifat opsional, maksimal 5.000 karakter. Fitur ini tidak mengubah status kepegawaian secara otomatis.
+
+## Migrasi 000030
+
+Jalankan `000030_trainee_interview_delete_permission.up.sql` untuk permission `trainee_interviews.delete`, yang diberikan hanya ke role superadmin. Tombol Hapus tersedia pada hasil wawancara yang sudah diinput, dengan konfirmasi sebelum penghapusan. Penghapusan memeriksa permission, CSRF, dan cakupan store. Setelah dihapus, trainee aktif kembali berstatus Belum diinput dan dapat diinput ulang.

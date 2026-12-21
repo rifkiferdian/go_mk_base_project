@@ -43,7 +43,7 @@ func TestExportFiltersAndOrder(t *testing.T) {
 }
 
 func TestInterviewWorkbook(t *testing.T) {
-	data, err := interviewWorkbook([]Interview{{ID: 1, Name: "=1+1 & <Trainee>", Number: "0001", Result: "passed", Store: "MK-1"}})
+	data, err := interviewWorkbook([]Interview{{ID: 1, Name: "=1+1 & <Trainee>", Number: "0001", Result: "passed", Store: "MK-1", Notes: "Perlu evaluasi & pendampingan\nCatatan lengkap"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestInterviewWorkbook(t *testing.T) {
 			sheet = string(content)
 		}
 	}
-	for _, value := range []string{"No.", "Staf trainee", "Tanggal akhir trainee", "Tanggal wawancara", "Hasil wawancara", "0001", "=1+1 &amp; &lt;Trainee&gt;", "A1:G2"} {
+	for _, value := range []string{"No.", "Staf trainee", "Tanggal akhir trainee", "Tanggal wawancara", "Hasil wawancara", "0001", "=1+1 &amp; &lt;Trainee&gt;", "A1:H2", "Catatan", "Perlu evaluasi &amp; pendampingan", "Catatan lengkap"} {
 		if !strings.Contains(sheet, value) {
 			t.Fatalf("missing workbook value %q", value)
 		}
