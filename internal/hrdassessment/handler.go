@@ -11,6 +11,7 @@ import (
 	"mksiaga/internal/navigation"
 	"mksiaga/internal/storescope"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -98,6 +99,11 @@ func (h *Handler) categories(c *gin.Context) ([]Category, error) {
 	return out, nil
 }
 func (h *Handler) Index(c *gin.Context) {
+	period := indexPeriod(c.Query("period"), time.Now())
+	if period != "all" && !validPeriod(period) {
+		c.String(400, "Bulan penilaian tidak valid.")
+		return
+	}
 	where := " WHERE " + storescope.SQL(c, "a.store_id")
 	args := []any{}
 	employeeFilter := ""
@@ -135,6 +141,27 @@ func (h *Handler) Index(c *gin.Context) {
 		h.fail(c, e)
 		return
 	}
+	periodSet := map[string]bool{time.Now().In(time.FixedZone("WIB", 25200)).Format("2006-01"): true}
+	for _, item := range out {
+		periodSet[item.Period] = true
+	}
+	if period != "all" {
+		periodSet[period] = true
+	}
+	periods := make([]string, 0, len(periodSet))
+	for value := range periodSet {
+		periods = append(periods, value)
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(periods)))
+	if period != "all" {
+		filtered := make([]Assessment, 0, len(out))
+		for _, item := range out {
+			if item.Period == period {
+				filtered = append(filtered, item)
+			}
+		}
+		out = filtered
+	}
 	final, draft := 0, 0
 	for _, a := range out {
 		if a.Status == "final" {
@@ -143,7 +170,14 @@ func (h *Handler) Index(c *gin.Context) {
 			draft++
 		}
 	}
-	h.render(c, "index", gin.H{"EmployeeFilter": employeeFilter, "Assessments": out, "Count": len(out), "FinalCount": final, "DraftCount": draft})
+	h.render(c, "index", gin.H{"EmployeeFilter": employeeFilter, "EmployeeID": c.Query("employee_id"), "SelectedPeriod": period, "PeriodOptions": periods, "Assessments": out, "Count": len(out), "FinalCount": final, "DraftCount": draft})
+}
+
+func indexPeriod(raw string, now time.Time) string {
+	if raw == "" {
+		return now.In(time.FixedZone("WIB", 25200)).Format("2006-01")
+	}
+	return raw
 }
 func (h *Handler) load(c *gin.Context, id uint64) (Assessment, error) {
 	var a Assessment
