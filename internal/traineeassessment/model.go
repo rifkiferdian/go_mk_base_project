@@ -7,6 +7,7 @@ type Assessment struct {
 	StartedAt                                                                               string
 	HasQuestions                                                                            bool
 	CanAssess                                                                               bool
+	CanEdit                                                                                 bool
 	NotStartedYet                                                                           bool
 	ID, TraineeEmployeeID, TrainingMonth                                                    uint64
 	EmployeeNumber, EmployeeName, PositionName, DepartmentName, StoreName, EmploymentStatus string

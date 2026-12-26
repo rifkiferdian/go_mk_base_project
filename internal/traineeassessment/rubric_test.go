@@ -12,6 +12,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-sql-driver/mysql"
@@ -187,7 +188,7 @@ func TestRubricDatabaseIntegration(t *testing.T) {
 		if err := db.QueryRow(`SELECT MIN(id) FROM users`).Scan(&uid); err != nil {
 			t.Fatal(err)
 		}
-		x := Input{TraineeEmployeeID: trainee.EmployeeID, DepartmentID: gudang, TrainingMonth: 24, AssessmentDate: "2026-10-15", Status: "final", Notes: "Rubric integration test"}
+		x := Input{TraineeEmployeeID: trainee.EmployeeID, DepartmentID: gudang, TrainingMonth: 24, AssessmentDate: time.Now().In(time.FixedZone("WIB", 7*3600)).Format("2006-01-02"), Status: "final", Notes: "Rubric integration test"}
 		for _, a := range aspects {
 			for _, c := range a.Criteria {
 				if c.appliesTo(gudang, 24) {
@@ -204,8 +205,11 @@ func TestRubricDatabaseIntegration(t *testing.T) {
 		if err := db.QueryRow(`SELECT COUNT(*) FROM trainee_assessment_details WHERE assessment_id=? AND criterion_code IS NOT NULL AND score_rule_description='1x temuan' AND finding_min=1 AND finding_max=1`, id).Scan(&count); err != nil || count != 10 {
 			t.Fatalf("snapshots: count=%d err=%v", count, err)
 		}
-		if _, err = service.Update(ctx, id, uid, "Integration test", "superadmin", x); !errors.Is(err, ErrFinal) {
-			t.Fatalf("final assessment editable: %v", err)
+		if _, err = service.Form(ctx, id, uid, "superadmin"); err != nil {
+			t.Fatalf("open final assessment for editing: %v", err)
+		}
+		if _, err = service.Update(ctx, id, uid, "Integration test", "superadmin", x); err != nil {
+			t.Fatalf("save final assessment without score changes: %v", err)
 		}
 		var average float64
 		if err = db.QueryRow(`SELECT average_score FROM trainee_assessment_results WHERE assessment_id=?`, id).Scan(&average); err != nil || average != 4 {

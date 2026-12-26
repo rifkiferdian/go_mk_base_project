@@ -10,6 +10,12 @@ import (
 	"time"
 )
 
+func editableAssessmentMonth(date string, now time.Time) bool {
+	d, err := time.Parse("2006-01-02", date)
+	now = now.In(time.FixedZone("WIB", 7*60*60))
+	return err == nil && d.Year() == now.Year() && d.Month() == now.Month()
+}
+
 func monthlyFilter(month, year string, now time.Time) ListFilter {
 	now = now.In(time.FixedZone("WIB", 7*60*60))
 	m, _ := strconv.Atoi(month)
@@ -66,6 +72,7 @@ func (s *Service) Monthly(ctx context.Context, uid uint64, roles string, filter 
 	}
 	for i := range items {
 		items[i].CanAssess = allowedIDs[items[i].TraineeEmployeeID]
+		items[i].CanEdit = items[i].CanAssess && editableAssessmentMonth(items[i].AssessmentDate, time.Now())
 	}
 	assessmentDate := time.Date(filter.Year, time.Month(filter.Month), 1, 0, 0, 0, 0, time.FixedZone("WIB", 7*3600))
 	now := time.Now().In(assessmentDate.Location())

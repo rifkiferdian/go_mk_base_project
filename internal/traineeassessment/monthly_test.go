@@ -57,6 +57,18 @@ func TestMonthlyFormPrefillKeepsPeriodAndRejectsOtherEmployees(t *testing.T) {
 	}
 }
 
+func TestEditableAssessmentMonth(t *testing.T) {
+	now := time.Date(2027, 1, 1, 0, 30, 0, 0, time.FixedZone("WIB", 7*3600))
+	for _, date := range []string{"2026-12-31", "2026-01-01", "2027-02-01", "invalid", ""} {
+		if editableAssessmentMonth(date, now) {
+			t.Fatalf("date %q should be locked", date)
+		}
+	}
+	if !editableAssessmentMonth("2027-01-15", now.UTC()) {
+		t.Fatal("current WIB month should be editable")
+	}
+}
+
 func TestMonthlyPageLinksPendingEmployeeToSelectedPeriod(t *testing.T) {
 	renderer, err := view.New("../../web/templates")
 	if err != nil {
@@ -65,11 +77,17 @@ func TestMonthlyPageLinksPendingEmployeeToSelectedPeriod(t *testing.T) {
 	for _, canInput := range []bool{false, true} {
 		w := httptest.NewRecorder()
 		data := map[string]any{"Filter": ListFilter{Month: 11, Year: 2026}, "Years": []int{2026}, "CanInput": canInput,
-			"Assessments": []Assessment{{TraineeEmployeeID: 2, EmployeeName: "Ani", Status: "unreviewed", HasQuestions: true, CanAssess: true}, {ID: 9, TraineeEmployeeID: 1, EmployeeName: "Budi", Status: "final"}}}
+			"Assessments": []Assessment{{TraineeEmployeeID: 2, EmployeeName: "Ani", Status: "unreviewed", HasQuestions: true, CanAssess: true}, {ID: 9, TraineeEmployeeID: 1, EmployeeName: "Budi", Status: "final", CanAssess: true, CanEdit: true}, {ID: 10, EmployeeName: "Bulan lalu", Status: "final", CanAssess: true}}}
 		if err := renderer.Instance("trainee_assessment/index.html", data).Render(w); err != nil {
 			t.Fatal(err)
 		}
 		body := w.Body.String()
+		if !strings.Contains(body, "/assessments/9/edit") {
+			t.Fatal("final assessment is missing the edit action")
+		}
+		if strings.Contains(body, "/assessments/10/edit") {
+			t.Fatal("past assessment has an edit action")
+		}
 		link := "/assessments/new?employee_id=2&amp;month=11&amp;year=2026"
 		if strings.Contains(body, link) != canInput || !strings.Contains(body, "Belum dinilai") || !strings.Contains(body, "Sudah dinilai") || strings.Contains(body, "assessmentDetail0") {
 			t.Fatalf("invalid monthly page (canInput=%v): %s", canInput, body)

@@ -12,7 +12,7 @@ import (
 var (
 	ErrInvalid   = errors.New("invalid assessment")
 	ErrDuplicate = errors.New("duplicate assessment")
-	ErrFinal     = errors.New("final assessment locked")
+	ErrFinal     = errors.New("assessment outside current month is locked")
 	ErrNoRubric  = errors.New("no unique complete rubric for department and month")
 )
 
@@ -74,7 +74,7 @@ func (s *Service) Form(c context.Context, id, uid uint64, roles string) (FormDat
 	if e != nil {
 		return f, e
 	}
-	if a.Status == "final" {
+	if !editableAssessmentMonth(a.AssessmentDate, time.Now()) {
 		return f, ErrFinal
 	}
 	allowed := false
@@ -112,7 +112,7 @@ func (s *Service) Update(c context.Context, id, uid uint64, name, roles string, 
 	if e != nil {
 		return 0, e
 	}
-	if old.Status == "final" {
+	if !editableAssessmentMonth(old.AssessmentDate, time.Now()) || !editableAssessmentMonth(x.AssessmentDate, time.Now()) {
 		return 0, ErrFinal
 	}
 	if e = s.prepare(c, uid, roles, &x); e != nil {

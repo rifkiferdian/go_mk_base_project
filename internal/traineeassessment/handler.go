@@ -357,5 +357,5 @@ func msg(c string) string {
 	if c == "no-rubric" {
 		return "Rubrik bagian dan bulan ini belum tersedia, belum lengkap, atau periodenya bertumpang tindih. Hubungi pengelola master penilaian."
 	}
-	return map[string]string{"created": "Penilaian berhasil disimpan.", "updated": "Penilaian berhasil diperbarui.", "deleted": "Penilaian berhasil dihapus.", "invalid": "Lengkapi data, semua nilai, dan catatan sebelum diajukan.", "duplicate": "Trainee tersebut sudah dinilai pada bulan pelatihan yang sama.", "final": "Penilaian yang sudah diajukan tidak dapat diubah.", "not-found": "Penilaian tidak ditemukan atau tidak dapat diakses.", "failed": "Operasi penilaian gagal diproses."}[c]
+	return map[string]string{"created": "Penilaian berhasil disimpan.", "updated": "Penilaian berhasil diperbarui.", "deleted": "Penilaian berhasil dihapus.", "invalid": "Lengkapi data, semua nilai, dan catatan sebelum diajukan.", "duplicate": "Trainee tersebut sudah dinilai pada bulan pelatihan yang sama.", "final": "Hanya penilaian bulan berjalan yang dapat diubah.", "not-found": "Penilaian tidak ditemukan atau tidak dapat diakses.", "failed": "Operasi penilaian gagal diproses."}[c]
 }

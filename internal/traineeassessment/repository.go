@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"mksiaga/internal/storescope"
 	"strings"
+	"time"
 )
 
 type Repository struct{ db *sql.DB }
@@ -240,13 +241,13 @@ func (r *Repository) save(ctx context.Context, id, userID uint64, assessorName s
 	if t.DepartmentID != input.DepartmentID || input.RubricID == 0 {
 		return 0, ErrInvalid
 	}
-	// Lock the header before updating so a concurrent request cannot rewrite a final.
+	// Serialize edits to the header and its detail rows.
 	if id != 0 {
-		var status string
-		if e = tx.QueryRowContext(ctx, `SELECT status FROM trainee_assessments WHERE id=? AND `+storescope.SQL(ctx, "store_id")+` FOR UPDATE`, id).Scan(&status); e != nil {
+		var date string
+		if e = tx.QueryRowContext(ctx, `SELECT DATE_FORMAT(assessment_date,'%Y-%m-%d') FROM trainee_assessments WHERE id=? AND `+storescope.SQL(ctx, "store_id")+` FOR UPDATE`, id).Scan(&date); e != nil {
 			return 0, e
 		}
-		if status == "final" {
+		if !editableAssessmentMonth(date, time.Now()) || !editableAssessmentMonth(input.AssessmentDate, time.Now()) {
 			return 0, ErrFinal
 		}
 	}
@@ -305,16 +306,18 @@ func (r *Repository) save(ctx context.Context, id, userID uint64, assessorName s
 		return 0, e
 	}
 	if input.Status == "final" {
-		result, snapshotErr := tx.ExecContext(ctx, `UPDATE trainee_assessments a
-			JOIN (SELECT assessment_id,ROUND(SUM(weight*score)/NULLIF(SUM(weight),0),2) average_score FROM trainee_assessment_details WHERE assessment_id=? GROUP BY assessment_id) v ON v.assessment_id=a.id
-			JOIN trainee_assessment_result_categories c ON c.is_active=1 AND v.average_score BETWEEN c.minimum_score AND c.maximum_score
-			SET a.result_category_name=c.name,a.result_deduction_percentage=c.deduction_percentage
-			WHERE a.id=?`, id, id)
-		if snapshotErr != nil {
-			return 0, snapshotErr
+		var category string
+		var deduction float64
+		if e = tx.QueryRowContext(ctx, `SELECT c.name,c.deduction_percentage
+			FROM (SELECT ROUND(SUM(weight*score)/NULLIF(SUM(weight),0),2) average_score FROM trainee_assessment_details WHERE assessment_id=?) v
+			JOIN trainee_assessment_result_categories c ON c.is_active=1 AND v.average_score BETWEEN c.minimum_score AND c.maximum_score`, id).Scan(&category, &deduction); e != nil {
+			if e == sql.ErrNoRows {
+				return 0, ErrInvalid
+			}
+			return 0, e
 		}
-		if affected, err := result.RowsAffected(); err != nil || affected != 1 {
-			return 0, ErrInvalid
+		if _, e = tx.ExecContext(ctx, `UPDATE trainee_assessments SET result_category_name=?,result_deduction_percentage=? WHERE id=?`, category, deduction, id); e != nil {
+			return 0, e
 		}
 	}
 	if e = tx.Commit(); e != nil {

@@ -51,6 +51,7 @@ type Assessment struct {
 	Period, Number, Name, Position, Department, Store, EmploymentStatus, Assessor, Status, Notes string
 	Details                                                                                      []Detail
 	Violations, Sanctions                                                                        int
+	Deduction                                                                                    float64
 }
 type Detail struct {
 	Category, Description, Condition, Notes string
@@ -100,6 +101,18 @@ func (h *Handler) categories(c *gin.Context) ([]Category, error) {
 }
 func (h *Handler) Index(c *gin.Context) {
 	period := indexPeriod(c.Query("period"), time.Now())
+	year, month := "all", "all"
+	if period != "all" && validPeriod(period) {
+		year, month = period[:4], period[5:]
+	}
+	if c.Query("year") != "" || c.Query("month") != "" {
+		year, month = c.DefaultQuery("year", time.Now().In(time.FixedZone("WIB", 25200)).Format("2006")), c.DefaultQuery("month", time.Now().In(time.FixedZone("WIB", 25200)).Format("01"))
+		if (year != "all" && (len(year) != 4 || !validPeriod(year+"-01"))) || (month != "all" && !validPeriod("2026-"+month)) {
+			c.String(400, "Tahun atau bulan penilaian tidak valid.")
+			return
+		}
+		period = "all"
+	}
 	if period != "all" && !validPeriod(period) {
 		c.String(400, "Bulan penilaian tidak valid.")
 		return
@@ -120,7 +133,7 @@ func (h *Handler) Index(c *gin.Context) {
 		where += " AND a.employee_id=?"
 		args = append(args, id)
 	}
-	rows, e := h.db.QueryContext(c, `SELECT a.id,a.employee_id,DATE_FORMAT(a.period_month,'%Y-%m'),a.employee_number,a.employee_name,a.position_name,a.department_name,a.store_name,a.employment_status,a.assessor_name,a.status,a.notes,(SELECT COUNT(*) FROM hrd_monthly_assessment_details d WHERE d.assessment_id=a.id AND (d.is_sanction=1 OR d.deduction_percentage>0)),(SELECT COUNT(*) FROM hrd_monthly_assessment_details d WHERE d.assessment_id=a.id AND d.is_sanction=1) FROM hrd_monthly_assessments a`+where+` ORDER BY a.period_month DESC,a.updated_at DESC,a.id DESC`, args...)
+	rows, e := h.db.QueryContext(c, `SELECT a.id,a.employee_id,DATE_FORMAT(a.period_month,'%Y-%m'),a.employee_number,a.employee_name,a.position_name,a.department_name,a.store_name,a.employment_status,a.assessor_name,a.status,a.notes,(SELECT COUNT(*) FROM hrd_monthly_assessment_details d WHERE d.assessment_id=a.id AND (d.is_sanction=1 OR d.deduction_percentage>0)),(SELECT COUNT(*) FROM hrd_monthly_assessment_details d WHERE d.assessment_id=a.id AND d.is_sanction=1),(SELECT LEAST(100,COALESCE(SUM(d.deduction_percentage),0)) FROM hrd_monthly_assessment_details d WHERE d.assessment_id=a.id AND d.is_sanction=0) FROM hrd_monthly_assessments a`+where+` ORDER BY a.period_month DESC,a.updated_at DESC,a.id DESC`, args...)
 	if e != nil {
 		h.fail(c, e)
 		return
@@ -128,7 +141,7 @@ func (h *Handler) Index(c *gin.Context) {
 	var out []Assessment
 	for rows.Next() {
 		var a Assessment
-		if e = rows.Scan(&a.ID, &a.EmployeeID, &a.Period, &a.Number, &a.Name, &a.Position, &a.Department, &a.Store, &a.EmploymentStatus, &a.Assessor, &a.Status, &a.Notes, &a.Violations, &a.Sanctions); e != nil {
+		if e = rows.Scan(&a.ID, &a.EmployeeID, &a.Period, &a.Number, &a.Name, &a.Position, &a.Department, &a.Store, &a.EmploymentStatus, &a.Assessor, &a.Status, &a.Notes, &a.Violations, &a.Sanctions, &a.Deduction); e != nil {
 			rows.Close()
 			h.fail(c, e)
 			return
@@ -141,22 +154,22 @@ func (h *Handler) Index(c *gin.Context) {
 		h.fail(c, e)
 		return
 	}
-	periodSet := map[string]bool{time.Now().In(time.FixedZone("WIB", 25200)).Format("2006-01"): true}
+	yearSet := map[string]bool{time.Now().In(time.FixedZone("WIB", 25200)).Format("2006"): true}
 	for _, item := range out {
-		periodSet[item.Period] = true
+		yearSet[item.Period[:4]] = true
 	}
-	if period != "all" {
-		periodSet[period] = true
+	if year != "all" {
+		yearSet[year] = true
 	}
-	periods := make([]string, 0, len(periodSet))
-	for value := range periodSet {
-		periods = append(periods, value)
+	years := make([]string, 0, len(yearSet))
+	for value := range yearSet {
+		years = append(years, value)
 	}
-	sort.Sort(sort.Reverse(sort.StringSlice(periods)))
-	if period != "all" {
+	sort.Sort(sort.Reverse(sort.StringSlice(years)))
+	if year != "all" || month != "all" {
 		filtered := make([]Assessment, 0, len(out))
 		for _, item := range out {
-			if item.Period == period {
+			if (year == "all" || item.Period[:4] == year) && (month == "all" || item.Period[5:] == month) {
 				filtered = append(filtered, item)
 			}
 		}
@@ -170,7 +183,11 @@ func (h *Handler) Index(c *gin.Context) {
 			draft++
 		}
 	}
-	h.render(c, "index", gin.H{"EmployeeFilter": employeeFilter, "EmployeeID": c.Query("employee_id"), "SelectedPeriod": period, "PeriodOptions": periods, "Assessments": out, "Count": len(out), "FinalCount": final, "DraftCount": draft})
+	months := []struct{ Value, Label string }{}
+	for i, label := range []string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"} {
+		months = append(months, struct{ Value, Label string }{fmt.Sprintf("%02d", i+1), label})
+	}
+	h.render(c, "index", gin.H{"EmployeeFilter": employeeFilter, "EmployeeID": c.Query("employee_id"), "SelectedYear": year, "SelectedMonth": month, "YearOptions": years, "MonthOptions": months, "Assessments": out, "Count": len(out), "FinalCount": final, "DraftCount": draft})
 }
 
 func indexPeriod(raw string, now time.Time) string {
@@ -467,7 +484,7 @@ func (h *Handler) Save(c *gin.Context) {
 		h.fail(c, e)
 		return
 	}
-	c.Redirect(303, fmt.Sprintf("/hrd-assessments/%d?success=Penilaian+berhasil+disimpan.", id))
+	c.Redirect(303, "/hrd-assessments?period="+url.QueryEscape(period)+"&success=Penilaian+berhasil+disimpan.")
 }
 func (h *Handler) message(c *gin.Context, key, msg string) {
 	c.Redirect(303, "/hrd-assessments?"+key+"="+url.QueryEscape(msg))
