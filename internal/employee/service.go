@@ -255,11 +255,21 @@ func (s *Service) CreateReportingLine(c context.Context, x ReportingLineInput) e
 	return err
 }
 func (s *Service) UpdateReportingLine(c context.Context, id uint64, x ReportingLineInput) error {
-	if _, e := s.repository.ReportingLine(c, id); e != nil {
+	previous, e := s.repository.ReportingLine(c, id)
+	if e != nil {
 		return e
+	}
+	if previous.EmployeeAssignmentID != x.EmployeeAssignmentID {
+		return ErrInvalid
 	}
 	if e := s.validateReporting(c, x); e != nil {
 		return e
+	}
+	if previous.SupervisorAssignmentID != x.SupervisorAssignmentID {
+		if !previous.Current {
+			return ErrInvalid
+		}
+		return dbErr(s.repository.replaceReportingLine(c, x))
 	}
 	err := dbErr(s.repository.UpdateReportingLine(c, id, x))
 	if errors.Is(err, ErrDuplicate) {

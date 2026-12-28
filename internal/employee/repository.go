@@ -234,8 +234,7 @@ func (r *Repository) ValidReportingHierarchy(ctx context.Context, employeeAssign
 	return valid, err
 }
 func (r *Repository) CreateReportingLine(ctx context.Context, x ReportingLineInput) error {
-	_, e := r.db.ExecContext(ctx, `INSERT INTO employee_reporting_lines(employee_assignment_id,supervisor_assignment_id,started_at,ended_at) VALUES(?,?,?,?)`, x.EmployeeAssignmentID, x.SupervisorAssignmentID, x.StartedAt, nullableString(x.EndedAt))
-	return e
+	return r.replaceReportingLine(ctx, x)
 }
 func (r *Repository) UpdateReportingLine(ctx context.Context, id uint64, x ReportingLineInput) error {
 	_, e := r.db.ExecContext(ctx, `UPDATE employee_reporting_lines SET employee_assignment_id=?,supervisor_assignment_id=?,started_at=?,ended_at=? WHERE id=?`, x.EmployeeAssignmentID, x.SupervisorAssignmentID, x.StartedAt, nullableString(x.EndedAt), id)

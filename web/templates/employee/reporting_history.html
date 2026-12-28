@@ -1,0 +1,9 @@
+{{define "content"}}
+<div class="min-h-screen bg-slate-50">{{template "appSidebar" .}}<div class="flex min-h-screen flex-col lg:pl-72">{{template "appTopbar" .}}
+<main class="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+<a href="/master/employee-reporting-lines" class="text-sm font-bold text-orange-600">Kembali ke Struktur Supervisi</a>
+<h1 class="mt-4 text-2xl font-bold">Riwayat Atasan</h1>
+<p class="mt-2 text-sm text-slate-500">Pergantian atasan beserta tanggal mulai dan selesai. Pergantian pada tanggal yang sama ditampilkan dari yang terakhir disimpan.</p>
+<section data-filter-table class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white"><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-100"><tr><th class="px-4 py-3">Karyawan</th><th class="px-4 py-3">Atasan</th><th class="px-4 py-3">Mulai</th><th class="px-4 py-3">Selesai</th><th class="px-4 py-3">Status</th></tr></thead><tbody class="divide-y divide-slate-100">{{range .ReportingHistory}}<tr><td class="px-4 py-3">{{.EmployeeName}}<small class="block text-slate-500">{{.EmployeeNumber}}</small></td><td class="px-4 py-3">{{.SupervisorName}}</td><td class="px-4 py-3">{{.StartedAt}}</td><td class="px-4 py-3">{{if .EndedAt}}{{.EndedAt}}{{else}}Sekarang{{end}}</td><td class="px-4 py-3">{{if .Current}}Aktif{{else}}Selesai{{end}}</td></tr>{{else}}<tr><td colspan="5" class="px-4 py-6 text-center">Belum ada riwayat atasan.</td></tr>{{end}}</tbody></table></div></section>
+</main>{{template "appFooter" .}}</div></div>
+{{end}}
