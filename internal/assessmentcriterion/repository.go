@@ -12,11 +12,9 @@ func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 
 func (r *Repository) Criteria(ctx context.Context) ([]Criterion, error) {
 	const query = `SELECT COALESCE(c.question_group_id,0),COALESCE((SELECT name FROM assessment_question_groups WHERE id=c.question_group_id),''),c.employment_status,c.id,c.aspect_id,a.code,a.name,c.code,c.description,c.weight,c.sort_order,MIN(cp.position_id),GROUP_CONCAT(DISTINCT p.name ORDER BY p.name SEPARATOR ', '),GROUP_CONCAT(DISTINCT cp.position_id ORDER BY cp.position_id),
-		COUNT(DISTINCT CONCAT(sr.rubric_id,':',sr.score)),5*(SELECT COUNT(*) FROM trainee_assessment_rubrics rb JOIN trainee_assessment_criterion_positions cx ON cx.position_id=rb.position_id WHERE cx.criterion_id=c.id AND rb.is_active=1),COUNT(DISTINCT d.assessment_id)
+		(SELECT COUNT(*) FROM trainee_assessment_score_rules sr WHERE sr.criterion_id=c.id),5*(SELECT COUNT(*) FROM trainee_assessment_rubrics rb JOIN trainee_assessment_criterion_positions cx ON cx.position_id=rb.position_id WHERE cx.criterion_id=c.id AND rb.is_active=1),(SELECT COUNT(DISTINCT d.assessment_id) FROM trainee_assessment_details d WHERE d.criterion_id=c.id)
 		FROM trainee_assessment_criteria c
 		JOIN trainee_assessment_aspects a ON a.id=c.aspect_id JOIN trainee_assessment_criterion_positions cp ON cp.criterion_id=c.id JOIN positions p ON p.id=cp.position_id
-		LEFT JOIN trainee_assessment_score_rules sr ON sr.criterion_id=c.id
-		LEFT JOIN trainee_assessment_details d ON d.criterion_id=c.id
 		GROUP BY c.question_group_id,c.employment_status,c.id,c.aspect_id,a.code,a.name,a.sort_order,c.code,c.description,c.weight,c.sort_order
 		ORDER BY MIN(p.name),a.sort_order,c.sort_order,c.id`
 	rows, err := r.db.QueryContext(ctx, query)
