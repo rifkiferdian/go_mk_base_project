@@ -17,7 +17,7 @@ func (r *Repository) Criteria(ctx context.Context) ([]Criterion, error) {
 		JOIN trainee_assessment_aspects a ON a.id=c.aspect_id JOIN trainee_assessment_criterion_positions cp ON cp.criterion_id=c.id JOIN positions p ON p.id=cp.position_id
 		LEFT JOIN trainee_assessment_score_rules sr ON sr.criterion_id=c.id
 		LEFT JOIN trainee_assessment_details d ON d.criterion_id=c.id
-		GROUP BY c.question_group_id,c.employment_status,c.id,c.aspect_id,a.code,a.name,c.code,c.description,c.weight,c.sort_order
+		GROUP BY c.question_group_id,c.employment_status,c.id,c.aspect_id,a.code,a.name,a.sort_order,c.code,c.description,c.weight,c.sort_order
 		ORDER BY MIN(p.name),a.sort_order,c.sort_order,c.id`
 	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
