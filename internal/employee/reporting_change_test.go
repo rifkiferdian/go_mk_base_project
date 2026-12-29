@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/gin-gonic/gin"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -86,6 +88,45 @@ func TestSupervisorReplacementPreservesHistory(t *testing.T) {
 	input.SupervisorAssignmentID = 5
 	if err = r.CreateReportingLine(context.Background(), input); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatal("missing scope must deny replacement", err)
+	}
+	// Both inserting a completed relation and ending an existing relation must
+	// persist the supplied dates, even though the active list hides them.
+	input.StartedAt = "2026-12-11"
+	input.EndedAt = "2026-12-20"
+	if err = r.CreateReportingLine(ctx, input); err != nil {
+		t.Fatal(err)
+	}
+	var savedID uint64
+	if err = db.QueryRow(`SELECT id,DATE_FORMAT(ended_at,'%Y-%m-%d') FROM employee_reporting_lines WHERE supervisor_assignment_id=5`).Scan(&savedID, &end); err != nil || end != "2026-12-20" {
+		t.Fatal("completed insert lost end date", end, err)
+	}
+	input.EndedAt = "2026-12-21"
+	if err = r.UpdateReportingLine(ctx, savedID, input); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.QueryRow(`SELECT DATE_FORMAT(ended_at,'%Y-%m-%d') FROM employee_reporting_lines WHERE id=?`, savedID).Scan(&end); err != nil || end != "2026-12-21" {
+		t.Fatal("completed edit lost end date", end, err)
+	}
+}
+
+func TestReportingSaveDestination(t *testing.T) {
+	for _, tc := range []struct {
+		end  string
+		err  error
+		want string
+	}{
+		{"2026-12-20", nil, "/master/employee-reporting-lines/history?success=reporting-created"},
+		{"", nil, "/master/employee-reporting-lines?success=reporting-created"},
+		{"2026-12-20", ErrInvalid, "/master/employee-reporting-lines?error=invalid"},
+	} {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Request = httptest.NewRequest(http.MethodPost, "/master/employee-reporting-lines", nil)
+		(&Handler{}).reportingResult(c, tc.err, ReportingLineInput{EndedAt: tc.end}, "reporting-created")
+		c.Writer.WriteHeaderNow()
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != tc.want {
+			t.Fatalf("end=%q err=%v: %d %s", tc.end, tc.err, w.Code, w.Header().Get("Location"))
+		}
 	}
 }
 

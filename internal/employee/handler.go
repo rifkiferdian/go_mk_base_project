@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"mksiaga/internal/auth"
@@ -270,7 +271,7 @@ func (h *Handler) CreateReportingLine(c *gin.Context) {
 		h.redirect(c, "employee-reporting-lines", "error", "invalid")
 		return
 	}
-	h.result(c, "employee-reporting-lines", h.service.CreateReportingLine(c, x), "reporting-created")
+	h.reportingResult(c, h.service.CreateReportingLine(c, x), x, "reporting-created")
 }
 func (h *Handler) UpdateReportingLine(c *gin.Context) {
 	if !h.csrf(c, "employee-reporting-lines") {
@@ -282,7 +283,15 @@ func (h *Handler) UpdateReportingLine(c *gin.Context) {
 		h.redirect(c, "employee-reporting-lines", "error", "invalid")
 		return
 	}
-	h.result(c, "employee-reporting-lines", h.service.UpdateReportingLine(c, id, x), "reporting-updated")
+	h.reportingResult(c, h.service.UpdateReportingLine(c, id, x), x, "reporting-updated")
+}
+
+func (h *Handler) reportingResult(c *gin.Context, err error, input ReportingLineInput, success string) {
+	if err == nil && input.EndedAt != "" && input.EndedAt < time.Now().In(time.FixedZone("WIB", 7*60*60)).Format("2006-01-02") {
+		c.Redirect(http.StatusSeeOther, "/master/employee-reporting-lines/history?success="+url.QueryEscape(success))
+		return
+	}
+	h.result(c, "employee-reporting-lines", err, success)
 }
 func (h *Handler) DeleteReportingLine(c *gin.Context) {
 	if !h.csrf(c, "employee-reporting-lines") {
