@@ -123,7 +123,7 @@ func TestMonthlyDatabaseReadOnly(t *testing.T) {
 	}
 	defer db.Close()
 	var uid uint64
-	err = db.QueryRow(`SELECT u.id FROM users u JOIN employee_assignments sa ON sa.employee_id=u.employee_id AND sa.ended_at IS NULL JOIN employee_reporting_lines rl ON rl.supervisor_assignment_id=sa.id AND rl.ended_at IS NULL ORDER BY u.id LIMIT 1`).Scan(&uid)
+	err = db.QueryRow(`SELECT u.id FROM users u JOIN employee_assignments sa ON sa.employee_id=u.employee_id AND sa.ended_at IS NULL JOIN employee_reporting_lines rl ON rl.supervisor_assignment_id=sa.id AND rl.started_at<=DATE(CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','+07:00')) AND (rl.ended_at IS NULL OR rl.ended_at>=DATE(CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','+07:00'))) JOIN employee_assignments ca ON ca.id=rl.employee_assignment_id AND ca.ended_at IS NULL JOIN employees ce ON ce.id=ca.employee_id AND ce.status='active' ORDER BY u.id LIMIT 1`).Scan(&uid)
 	if err != nil {
 		t.Fatal(err)
 	}
